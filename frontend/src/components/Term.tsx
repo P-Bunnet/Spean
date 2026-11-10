@@ -10,7 +10,7 @@ import { ChevronDown, ChevronUp, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Resize, Write } from '../../wailsjs/go/main/App';
-import { BrowserOpenURL, ClipboardSetText, EventsOn } from '../../wailsjs/runtime/runtime';
+import { BrowserOpenURL, ClipboardGetText, ClipboardSetText, EventsOn } from '../../wailsjs/runtime/runtime';
 import { themes, useSettings } from '@/lib/settings';
 import { ThemeDecor, decorFor } from '@/components/ThemeDecor';
 
@@ -104,12 +104,42 @@ export const Term = forwardRef<TermHandle, Props>(function Term({ id, hidden, cl
       e.stopPropagation();
       pasteCb.current(text).then((ok) => ok && t.paste(text));
     };
+    const pasteText = (text: string) => {
+      if (!text) return;
+      if (text.includes('\n') && pasteCb.current) pasteCb.current(text).then((ok) => ok && t.paste(text));
+      else t.paste(text);
+    };
     host.addEventListener('paste', onPasteEv, true);
+    // Windows and Linux: Ctrl+C copies when text is selected (otherwise it still interrupts), Ctrl+Shift+C copies,
+    // Ctrl+V and Ctrl+Shift+V paste, Ctrl+F searches. On macOS these are ⌘ shortcuts that never reach the shell.
+    if (!navigator.userAgent.includes('Mac')) {
+      t.attachCustomKeyEventHandler((e) => {
+        if (e.type !== 'keydown' || !e.ctrlKey || e.altKey || e.metaKey) return true;
+        const k = e.key.toLowerCase();
+        if (k === 'c' && (e.shiftKey || t.hasSelection())) {
+          if (t.hasSelection()) ClipboardSetText(t.getSelection());
+          t.clearSelection();
+          e.preventDefault();
+          return false;
+        }
+        if (k === 'v') {
+          e.preventDefault(); // read the clipboard ourselves rather than rely on the browser's paste
+          if (!closedRef.current) ClipboardGetText().then(pasteText);
+          return false;
+        }
+        if (k === 'f' && !e.shiftKey) return false; // bubbles to App, which opens search
+        return true;
+      });
+    }
+
     const onCtx = (e: MouseEvent) => {
       const sel = t.getSelection();
       if (sel && selCb.current) {
         e.preventDefault();
         selCb.current(sel, e.clientX, e.clientY);
+      } else if (!sel && !navigator.userAgent.includes('Mac')) {
+        e.preventDefault(); // Windows and Linux: right-click pastes, as in PuTTY and Windows Terminal
+        if (!closedRef.current) ClipboardGetText().then(pasteText);
       }
     };
     host.addEventListener('contextmenu', onCtx);

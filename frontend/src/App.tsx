@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { MOD, setPlatform } from '@/lib/keys';
-import { Container, Eraser, FileText, FolderOpen, Lock, LockOpen, Pause, Play, Radio, Settings2, SplitSquareHorizontal, SplitSquareVertical } from 'lucide-react';
+import { Container, Eraser, FileText, FolderOpen, Lock, LockOpen, Pause, Play, Radio, Search, Settings2, SplitSquareHorizontal, SplitSquareVertical } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -599,7 +599,11 @@ export default function App() {
           const t = tabsRef.current.find((x) => x.kind === 'term' && x.sessions.some((y) => y.sid === s.sid));
           if (t && t.id !== activeRef.current) patchSession(s.sid, (x) => (x.activity === 'bell' ? {} : { activity: kind }));
         }}
-        onPaste={(text) => ask(`Paste ${text.split('\n').length} lines?`, 'Paste', 'Each line runs as soon as the shell sees it.').then((r) => r.ok)}
+        onPaste={(text) => {
+          const lines = text.trimEnd().split('\n').length;
+          if (lines <= 20) return Promise.resolve(true); // only big pastes ask; small ones are the everyday case
+          return ask(`Paste ${lines} lines?`, 'Paste', 'Each line runs as soon as the shell sees it.').then((r) => r.ok);
+        }}
       />
     </div>
   );
@@ -684,6 +688,11 @@ export default function App() {
                     <Eraser />
                   </Button>
                 </>
+              )}
+              {curS && (
+                <Button size="icon-sm" variant="ghost" title={`Find in terminal (${MOD}F)`} className="m-0.5" onClick={() => terms.current[curS.sid]?.search(true)}>
+                  <Search />
+                </Button>
               )}
               {curS && !curS.closed && (
                 <Button size="icon-sm" variant="ghost" title={curS.log ? `Logging to ${curS.log} (click to stop)` : 'Log to file'} className={`m-0.5 ${curS.log ? 'text-emerald-400' : ''}`} onClick={() => toggleLog(curS)}>

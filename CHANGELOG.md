@@ -7,6 +7,13 @@ milestones in `plan.md`.
 
 ## [Unreleased]
 
+### Fixed
+- Windows and Linux: copy, paste and search in the terminal. **Ctrl+C** copies when text is selected and still interrupts when nothing is; **Ctrl+Shift+C** copies. **Ctrl+V** and **Ctrl+Shift+V** paste, and right-click pastes when nothing is selected. **Ctrl+F** searches. Before, the terminal took these keys, so only Ctrl+Shift+V worked.
+- The "Paste N lines?" question now appears only for pastes over 20 lines.
+
+### Added
+- **Find** button in the tab bar for terminal search.
+
 ## [0.24.1] — 2026-11-06
 
 ### Fixed
