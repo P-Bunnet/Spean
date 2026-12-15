@@ -141,7 +141,7 @@ export function HostEditor({ open, label, hosts, onClose, onSaved, onManageKeys,
     <span key={key} className="flex items-center gap-1.5">
       <span
         className={`max-w-32 truncate rounded-full px-2.5 py-0.5 text-xs ring-1 ${
-          r?.status === 'ok' ? 'bg-emerald-500/15 ring-emerald-500/40' : r?.status === 'error' ? 'bg-red-500/15 ring-red-500/40' : last ? 'brand-grad text-brand-fg ring-transparent' : 'bg-muted ring-white/10'
+          r?.status === 'ok' ? 'bg-emerald-500/15 ring-emerald-500/40' : r?.status === 'error' ? 'bg-red-500/15 ring-red-500/40' : last ? 'brand-grad text-brand-fg ring-transparent' : 'bg-muted ring-foreground/10'
         }`}
         title={r?.err || name}
       >
@@ -162,7 +162,7 @@ export function HostEditor({ open, label, hosts, onClose, onSaved, onManageKeys,
           </DialogHeader>
 
           {/* route strip: you → hops → target */}
-          <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-muted/40 px-3 py-2 ring-1 ring-white/10">
+          <div className="flex flex-wrap items-center gap-1.5 rounded-xl bg-muted/40 px-3 py-2 ring-1 ring-foreground/10">
             <span className="text-xs text-muted-foreground">you</span>
             <span className="text-muted-foreground">→</span>
             {hops.map((x, i) => pill(hopName(x), resultFor(x), hopName(x) + i))}
@@ -414,7 +414,7 @@ function Forwards({ list, onChange }: { list: config.Forward[]; onChange(f: conf
 
 function Section({ title, hint, children }: { title: string; hint?: string; children: React.ReactNode }) {
   return (
-    <fieldset className="grid content-start gap-2 rounded-xl bg-muted/40 p-3 ring-1 ring-white/10">
+    <fieldset className="grid content-start gap-2 rounded-xl bg-muted/40 p-3 ring-1 ring-foreground/10">
       <legend className="float-left w-full pb-1 text-sm font-medium">{title}</legend>
       {hint && <p className="-mt-1 pb-1 text-[11px] text-muted-foreground">{hint}</p>}
       {children}
@@ -433,7 +433,7 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
 
 function Collapsible({ title, open, onToggle, children }: { title: string; open: boolean; onToggle(): void; children: React.ReactNode }) {
   return (
-    <div className="rounded-xl ring-1 ring-white/10">
+    <div className="rounded-xl ring-1 ring-foreground/10">
       <button type="button" onClick={onToggle} className="flex w-full items-center gap-1 px-3 py-2 text-sm font-medium hover:bg-accent/50">
         {open ? <ChevronDown className="size-4" /> : <ChevronRight className="size-4" />}
         {title}

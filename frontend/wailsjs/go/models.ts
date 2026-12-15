@@ -12,6 +12,7 @@ export namespace config {
 	    lastConnect?: number;
 	    theme?: string;
 	    hasNotes?: boolean;
+	    os?: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new Entry(source);
@@ -30,6 +31,7 @@ export namespace config {
 	        this.lastConnect = source["lastConnect"];
 	        this.theme = source["theme"];
 	        this.hasNotes = source["hasNotes"];
+	        this.os = source["os"];
 	    }
 	}
 	export class Favorite {
@@ -195,6 +197,7 @@ export namespace config {
 	    dockerSock?: string;
 	    notes?: string;
 	    theme?: string;
+	    os?: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new SavedHost(source);
@@ -221,6 +224,7 @@ export namespace config {
 	        this.dockerSock = source["dockerSock"];
 	        this.notes = source["notes"];
 	        this.theme = source["theme"];
+	        this.os = source["os"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {

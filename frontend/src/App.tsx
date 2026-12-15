@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { MOD, setPlatform } from '@/lib/keys';
-import { Container, Eraser, FileText, FolderOpen, Lock, LockOpen, Pause, Play, Radio, Search, Settings2, SplitSquareHorizontal, SplitSquareVertical } from 'lucide-react';
+import { Container, Eraser, FileText, FolderOpen, House, PanelLeft, Lock, LockOpen, Pause, Play, Radio, Search, Settings2, SplitSquareHorizontal, SplitSquareVertical } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -12,10 +12,12 @@ import { FileBrowser } from '@/components/FileBrowser';
 import { ForwardDialog } from '@/components/ForwardDialog';
 import { Drawer } from '@/components/Drawer';
 import { EmptyState } from '@/components/EmptyState';
+import { HostsHome } from '@/components/HostsHome';
+import type { HostActions, HostStatus } from '@/components/HostMenu';
 import { RightPane, type RightTab } from '@/components/RightPane';
 import { HostEditor } from '@/components/HostEditor';
 import { HistoryPalette } from '@/components/HistoryPalette';
-import { HostList, type HostStatus } from '@/components/HostList';
+import { NavRail } from '@/components/NavRail';
 import { KeyManager } from '@/components/KeyManager';
 import { MultiExec } from '@/components/MultiExec';
 import { NotesPane } from '@/components/NotesPane';
@@ -34,13 +36,13 @@ import { MagnetTabs } from '@/components/block/magnet-tabs';
 import { Spotlight, type Extra } from '@/components/block/spotlight';
 import { JellyLoader } from '@/components/block/jelly-loader';
 import {
-  CheckUpdate, ClusterManager, Connect, ConnectLocal, Disconnect, DockerContextCreate, DockerHost, Favorites, ForwardStart, Forwards, Groups, HistoryAdd, Hosts, LastSession, LogStart, LogStop, VaultAutoUnlock,
-  Platform, SaveSession, SavedHost, SetFavorites, SetSnippets, Snippets, VaultLock, VaultRemember, VaultStatus, Write,
+  CheckUpdate, ClusterManager, Connect, ConnectLocal, Disconnect, DockerContextCreate, DeleteHost, DockerHost, Favorites, ForwardStart, Forwards, Groups, HistoryAdd, Hosts, LastSession, LogStart, LogStop, VaultAutoUnlock,
+  Platform, SaveSession, SavedHost, SetFavorites, SetSnippets, SetUnsaved, Snippets, VaultLock, VaultRemember, VaultStatus, Write,
 } from '../wailsjs/go/main/App';
 import { BrowserOpenURL, ClipboardSetText, EventsOn } from '../wailsjs/runtime/runtime';
 import { config, main, type forward } from '../wailsjs/go/models';
 import type { Fav } from '@/packs';
-import { loadSettings, saveSettings, themes, useSettings, applyTheme } from '@/lib/settings';
+import { loadSettings, saveSettings, zoomFont, themes, useSettings, applyTheme } from '@/lib/settings';
 
 type Hop = { alias: string; status: 'connecting' | 'ok' | 'error'; err?: string };
 /** One shell. Backend ids, events and Term handles are keyed by sid. */
@@ -80,6 +82,7 @@ export default function App() {
   };
   const [goto, setGoto] = useState<{ sid: string; path: string; n: number } | undefined>();
   const [right, setRight] = useState<RightTab | null>(null); // Files or Docker in the right slot
+  const [home, setHome] = useState(false); // start page shown over open tabs
   const [sidebar, setSidebar] = useState<'full' | 'icons' | 'hidden'>(() => (ls('spean.sidebar') as 'full' | 'icons' | 'hidden') || 'full');
   const [mac, setMac] = useState(false); // hidden title bar: traffic lights sit over our chrome
   const [os, setOs] = useState('darwin');
@@ -186,6 +189,7 @@ export default function App() {
   );
   useEffect(() => {
     refresh();
+    return EventsOn('hosts:changed', () => void refresh()); // the server's OS was detected
   }, [refresh]);
 
   // ---- tabs & sessions ----
@@ -241,9 +245,11 @@ export default function App() {
     patchSession(sid, () => ({ hops: [], status: 'connecting', closed: false }));
     terms.current[sid]?.reset();
     if (!local) await vaultGate.wait;
+    if (!unsub.current[sid]) return; // closed while waiting
     const { cols, rows } = terms.current[sid]?.size() ?? { cols: 80, rows: 24 };
     try {
       await (local ? ConnectLocal(sid, cols, rows) : Connect(sid, alias, cols, rows));
+      if (!unsub.current[sid]) return void Disconnect(sid);
       delete retry.current[sid]; // back: reset the backoff
       patchSession(sid, () => ({ status: '' }));
       const cmd = pendingCmd.current[sid];
@@ -252,6 +258,7 @@ export default function App() {
       terms.current[sid]?.focus();
       refresh(); // last-connected timestamps
     } catch (e) {
+      if (!unsub.current[sid]) return;
       patchSession(sid, () => ({ status: String(e), closed: true }));
       if (retry.current[sid]) scheduleReconnect(sid); // mid-backoff: keep trying
     }
@@ -278,6 +285,7 @@ export default function App() {
     patchTab<TermTab>(t.id, (x) => ({ sessions: [...x.sessions, s], dir, focus: s.sid }));
   }
   function openEditor(src: string, path: string, text?: string) {
+    setHome(false); // an already-open editor tab does not change `active`
     const existing = text === undefined && tabs.find((t) => t.kind === 'editor' && t.src === src && t.path === path);
     if (existing) return setActive(existing.id);
     const id = String(nextId++);
@@ -321,19 +329,25 @@ export default function App() {
       return n;
     });
   }
-  async function closeTab(id: string) {
-    const t = tabsRef.current.find((x) => x.id === id);
-    if (!t) return;
-    if (t.kind === 'editor' && t.dirty && !(await ask(`Close ${t.path.split('/').pop()} without saving?`, 'Close')).ok) return;
-    if (t.kind === 'term' && settings?.confirmClose && t.sessions.some((s) => !s.closed) && !(await ask(`Close ${t.sessions.map((s) => s.alias).join(', ')}?`, 'Close', 'The session ends.')).ok) return;
-    if (t.kind === 'term') t.sessions.forEach((s) => dropSession(s.sid));
-    else delete editors.current[id];
-    setTabs((ts) => {
-      const i = ts.findIndex((x) => x.id === id);
-      const next = ts.filter((x) => x.id !== id);
-      if (activeRef.current === id) setActive(next[Math.min(i, next.length - 1)]?.id);
-      return next;
-    });
+  const closeTab = (id: string) => closeTabs([id]);
+  // One confirmation for the whole batch, whether it is one tab or all of them.
+  async function closeTabs(ids: string[]) {
+    const gone = tabsRef.current.filter((t) => ids.includes(t.id));
+    const dirty = gone.flatMap((t) => (t.kind === 'editor' && t.dirty ? [t.path.split('/').pop()] : []));
+    if (dirty.length && !(await ask(`Close ${dirty.join(', ')} without saving?`, 'Close')).ok) return;
+    const live = gone.flatMap((t) => (t.kind === 'term' ? t.sessions.filter((s) => !s.closed).map((s) => s.alias) : []));
+    if (live.length && settingsRef.current?.confirmClose && !(await ask(`Close ${live.join(', ')}?`, 'Close', live.length > 1 ? 'These sessions end.' : 'The session ends.')).ok) return;
+    for (const t of gone) {
+      if (t.kind === 'term') t.sessions.forEach((s) => dropSession(s.sid));
+      else delete editors.current[t.id];
+    }
+    const before = tabsRef.current;
+    const rest = before.filter((t) => !ids.includes(t.id));
+    setTabs((ts) => ts.filter((t) => !ids.includes(t.id)));
+    if (activeRef.current && ids.includes(activeRef.current)) {
+      const i = before.findIndex((t) => t.id === activeRef.current);
+      setActive((before.slice(i).find((t) => !ids.includes(t.id)) ?? rest[rest.length - 1])?.id);
+    }
   }
   // ⌘W: close the focused pane; the tab goes when its last pane does
   async function closeFocused() {
@@ -341,7 +355,7 @@ export default function App() {
     if (!t) return;
     if (t.kind === 'editor' || t.sessions.length === 1) return closeTab(t.id);
     const s = t.sessions.find((x) => x.sid === t.focus)!;
-    if (!s.closed && settings?.confirmClose && !(await ask(`Close pane ${s.alias}?`, 'Close')).ok) return;
+    if (!s.closed && settingsRef.current?.confirmClose && !(await ask(`Close pane ${s.alias}?`, 'Close')).ok) return;
     dropSession(s.sid);
     patchTab<TermTab>(t.id, (x) => {
       const rest = x.sessions.filter((y) => y.sid !== s.sid);
@@ -351,6 +365,8 @@ export default function App() {
 
   // ---- session restore ----
   const checkedUpdate = useRef(false);
+  const restoreStarted = useRef(false);
+  const [restored, setRestored] = useState(false);
   useEffect(() => {
     if (!settings?.updateCheck || checkedUpdate.current) return;
     checkedUpdate.current = true;
@@ -359,11 +375,12 @@ export default function App() {
       .catch(() => {});
   }, [settings?.updateCheck]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (!settings || !loaded) return;
-    if (settings.restore === 'no' || tabsRef.current.length) return;
+    if (!settings || !loaded || restoreStarted.current) return;
+    restoreStarted.current = true;
+    if (settings.restore === 'no' || tabsRef.current.length) return setRestored(true);
     LastSession().then(async (last) => {
       const items = (last ?? []).filter((s) => s.local || hosts.some((h) => h.alias === s.alias));
-      if (!items.length) return;
+      if (!items.length) return setRestored(true);
       let go = settings.restore === 'yes';
       if (!go) {
         const r = await ask(`Reopen ${items.length} tab${items.length > 1 ? 's' : ''} from last time?`, 'Reopen', items.map((s) => s.alias).join(', '), true);
@@ -371,27 +388,40 @@ export default function App() {
         go = r.ok;
       }
       if (go) items.forEach((s) => openTab(s.alias, !!s.local));
-    });
+      setRestored(true);
+    }, () => setRestored(true));
   }, [loaded, settings?.restore]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
+    if (!restored) return; // saving now would wipe the session we may be about to reopen
     const t = setTimeout(() => {
       const items: main.SessionTab[] = tabs.flatMap((t) => (t.kind === 'term' ? t.sessions.map((s) => new main.SessionTab({ alias: s.alias, local: s.local })) : []));
       SaveSession(items);
     }, 500);
     return () => clearTimeout(t);
-  }, [tabs]);
+  }, [tabs, restored]);
   useEffect(() => {
     const onUnload = () => tabs.forEach((t) => t.kind === 'term' && t.sessions.forEach((s) => Disconnect(s.sid)));
     window.addEventListener('beforeunload', onUnload);
     return () => window.removeEventListener('beforeunload', onUnload);
   }, [tabs]);
 
+  useEffect(() => setHome(false), [active, tabs.length]); // opening or switching a tab leaves the start page
+
+  const unsaved = tabs.some((t) => t.kind === 'editor' && t.dirty);
+  useEffect(() => void SetUnsaved(unsaved), [unsaved]);
+
   // ---- keyboard ----
+  const closeFocusedRef = useRef(closeFocused);
+  closeFocusedRef.current = closeFocused;
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !(e.target as HTMLElement)?.closest('.xterm, input, textarea, [role=dialog]')) return setRight(null);
       if (!(e.metaKey || e.ctrlKey)) return;
       const k = e.key.toLowerCase();
+      if (k === '+' || k === '=' || k === '-' || k === '0') { // not '_': Ctrl+_ is readline undo
+        zoomFont(k === '0' ? 0 : k === '-' ? -1 : 1);
+        return e.preventDefault();
+      }
       const cur = tabsRef.current.find((t) => t.id === activeRef.current);
       const sid = cur?.kind === 'term' ? cur.focus : undefined;
       if (k === 'k') setSpotlight((v) => !v);
@@ -408,15 +438,25 @@ export default function App() {
       else if (k === 'f' && sid) terms.current[sid]?.search(true);
       else if (k === 's' && e.shiftKey) setStarSignal((n) => n + 1);
       else if (k === 's' && cur?.kind === 'editor') editors.current[cur.id]?.current?.save();
-      else if (k === 'w' && cur) closeFocused();
+      else if (k === 'w' && cur) closeFocusedRef.current();
       else if (/^[1-9]$/.test(e.key) && sid) {
         setHotkey(Number(e.key));
         setTimeout(() => setHotkey(0), 0);
       } else return;
       e.preventDefault();
     };
+    const onWheel = (e: WheelEvent) => {
+      if (!(e.ctrlKey || e.metaKey) || !(e.target as HTMLElement)?.closest('.xterm')) return;
+      e.preventDefault(); // also trackpad pinch, which arrives as ctrl+wheel
+      e.stopPropagation(); // capture phase: xterm must not scroll too
+      zoomFont(e.deltaY < 0 ? 1 : -1);
+    };
     window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
+    window.addEventListener('wheel', onWheel, { passive: false, capture: true });
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      window.removeEventListener('wheel', onWheel, { capture: true });
+    };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- derived ----
@@ -513,7 +553,7 @@ export default function App() {
     { id: 'lock', title: vault.locked ? 'Unlock vault' : 'Lock vault', sub: `${MOD}L`, run: () => (vault.locked ? needVault() : lockVault()) },
     ...(os !== 'windows' ? [{ id: 'local', title: 'Open local terminal', sub: '$SHELL on this machine', run: () => openTab('local', true) }] : []),
     { id: 'bcast', title: broadcast.size ? 'Stop broadcast input' : 'Broadcast input to all panes of this tab', sub: 'keystrokes go to every selected pane', run: () => toggleBroadcast() },
-    { id: 'sidebar', title: 'Cycle sidebar (full → icons → hidden)', sub: `${MOD}B`, run: () => setSidebar((m) => (m === 'full' ? 'icons' : m === 'icons' ? 'hidden' : 'full')) },
+    { id: 'sidebar', title: 'Cycle menu (full → icons → hidden)', sub: `${MOD}B`, run: () => setSidebar((m) => (m === 'full' ? 'icons' : m === 'icons' ? 'hidden' : 'full')) },
     { id: 'hist', title: 'Command history across hosts', sub: `${MOD}R`, run: () => setHistOpen(true) },
     { id: 'runbooks', title: curS && !curS.local ? `Runbooks · run on ${curS.alias}` : 'Runbooks', sub: 'step-by-step command sequences with checkpoints', run: () => setRunbooks(true) },
     { id: 'sshcfg', title: 'Edit ~/.ssh/config', sub: 'local editor tab; the host list refreshes on save', run: () => openEditor('local', '~/.ssh/config') },
@@ -535,6 +575,26 @@ export default function App() {
     if (broadcast.size) return setBroadcast(new Set());
     if (curTab) setBroadcast(new Set(curTab.sessions.filter((s) => !s.closed).map((s) => s.sid)));
   }
+
+  const onLocal = os === 'windows' ? undefined : () => openTab('local', true);
+  const hostActions: HostActions = {
+    status: hostStatus,
+    onConnect: (a) => openTab(a),
+    onEdit: setEditing,
+    onRefresh: refresh,
+    onInstallKey: () => setKeysOpen({}),
+    docker: dockerOn,
+    onDelete: async (alias) => {
+      if ((await ask(`Delete ${alias}?`, 'Delete', 'The saved host is removed. This cannot be undone.')).ok) DeleteHost(alias).then(refresh);
+    },
+    onDocker: async (alias, what) => {
+      if (what === 'host') {
+        const line = `export DOCKER_HOST=${await DockerHost(alias)}`;
+        await ClipboardSetText(line);
+        setNotice(`copied: ${line}`);
+      } else setNotice(await DockerContextCreate(alias).catch(String));
+    },
+  };
 
   const termFor = (s: Session, tab: TermTab) => (
     <div
@@ -611,28 +671,17 @@ export default function App() {
   return (
     <div className="grid h-screen grid-cols-[auto_1fr_auto] grid-rows-[minmax(0,1fr)] bg-background text-foreground text-sm">
       {sidebar !== 'hidden' ? (
-      <HostList
+      <NavRail
         mode={sidebar}
         topPad={topPad}
-        hosts={hosts}
-        status={hostStatus}
-        onConnect={(a) => openTab(a)}
-        onEdit={setEditing}
-        onRefresh={refresh}
-        onInstallKey={() => setKeysOpen({})}
-        onManageKeys={() => setKeysOpen({})}
-        onLocal={os === 'windows' ? undefined : () => openTab('local', true)}
-        docker={dockerOn}
-        onDocker={async (alias, what) => {
-          if (what === 'host') {
-            const line = `export DOCKER_HOST=${await DockerHost(alias)}`;
-            await ClipboardSetText(line);
-            setNotice(`copied: ${line}`);
-          } else setNotice(await DockerContextCreate(alias).catch(String));
-        }}
-        clusters={clusters}
-        onCluster={setCluster}
-        onMulti={(aliases) => setMulti({ aliases })}
+        onHostsPage={home || tabs.length === 0}
+        onHosts={() => setHome(true)}
+        onKeys={() => setKeysOpen({})}
+        onRunbooks={() => setRunbooks(true)}
+        onMulti={() => setMulti({ cmd: '' })}
+        onKnownHosts={() => openEditor('local', '~/.ssh/known_hosts')}
+        onSettings={() => setSettingsOpen(true)}
+        onLocal={onLocal}
       />
       ) : (
         <div />
@@ -640,9 +689,19 @@ export default function App() {
 
       <main className="flex min-w-0 flex-col">
         <div
-          className="flex h-9 items-stretch bg-sidebar/60 ring-1 ring-white/10"
+          className="flex h-9 items-stretch bg-sidebar/60 ring-1 ring-foreground/10"
           style={{ paddingLeft: !mac || sidebar === 'full' ? 0 : sidebar === 'hidden' ? 78 : 30, '--wails-draggable': 'drag' } as React.CSSProperties}
         >
+          <div className="flex items-stretch" style={{ '--wails-draggable': 'no-drag' } as React.CSSProperties}>
+            <Button size="icon-sm" variant="ghost" title={sidebar === 'full' ? 'Collapse menu' : 'Expand menu'} className="m-0.5" onClick={() => setSidebar((m) => (m === 'full' ? 'icons' : 'full'))}>
+              <PanelLeft />
+            </Button>
+            {tabs.length > 0 && (
+              <Button size="icon-sm" variant="ghost" title="Start page" className={`m-0.5 ${home ? 'bg-accent' : ''}`} onClick={() => setHome((v) => !v)}>
+                <House />
+              </Button>
+            )}
+          </div>
           <MagnetTabs
             tabs={tabs.map((t) => ({
               id: t.id,
@@ -654,8 +713,12 @@ export default function App() {
               activity: t.kind === 'term' ? (t.sessions.some((s) => s.activity === 'bell') ? 'bell' : t.sessions.some((s) => s.activity) ? 'output' : undefined) : undefined,
             }))}
             activeId={active}
-            onSelect={setActive}
+            onSelect={(id) => {
+              setHome(false);
+              setActive(id);
+            }}
             onClose={closeTab}
+            onCloseMany={closeTabs}
             icon={decorFor(settings?.theme)?.mascot}
           />
           <div className="flex items-stretch" style={{ '--wails-draggable': 'no-drag' } as React.CSSProperties}>
@@ -754,7 +817,13 @@ export default function App() {
         )}
         <div className="flex min-h-0 flex-1">
           <div className="relative flex min-w-0 flex-1 flex-col">
-            {tabs.length === 0 && <EmptyState onConnect={() => setSpotlight(true)} onAddHost={() => setEditing(null)} onLocal={os === 'windows' ? undefined : () => openTab('local', true)} />}
+            {(home || tabs.length === 0) &&
+              (hosts.length ? (
+                <HostsHome hosts={hosts} onLocal={onLocal} clusters={clusters} onCluster={setCluster} onMulti={(aliases) => setMulti({ aliases })} {...hostActions} />
+              ) : (
+                <EmptyState onConnect={() => setSpotlight(true)} onAddHost={() => setEditing(null)} onLocal={onLocal} />
+              ))}
+            <div className={home ? 'hidden' : 'contents'}>
             {tabs.map((t) =>
               t.kind === 'term' ? (
                 <div key={t.id} className={`min-h-0 flex-1 ${t.id === active ? 'flex' : 'hidden'}`}>
@@ -774,6 +843,7 @@ export default function App() {
                 />
               ),
             )}
+            </div>
           </div>
         </div>
         <Drawer forwards={fwds} labels={labels} />
@@ -814,7 +884,7 @@ export default function App() {
       )}
 
       <HistoryPalette open={histOpen} host={curS && !curS.local ? curS.alias : undefined} onClose={() => setHistOpen(false)} onPick={(cmd, go) => curS && run(curS.sid, cmd, go)} />
-      {selMenu && <SelectionMenu m={selMenu} onClose={() => setSelMenu(null)} onFiles={(p) => openFilesAt(selMenu.sid, p)} onForward={(port) => forwardAndOpen(selMenu.sid, port)} onStar={(cmd) => { setSelMenu(null); setStarText(cmd); setStarSignal((n) => n + 1); }} onPaste={(t) => Write(selMenu.sid, t)} />}
+      {selMenu && <SelectionMenu m={selMenu} onClose={() => setSelMenu(null)} onFiles={(p) => openFilesAt(selMenu.sid, p)} onForward={(port) => forwardAndOpen(selMenu.sid, port)} onStar={(cmd) => { setSelMenu(null); setStarText(cmd); setStarSignal((n) => n + 1); }} onPaste={(t) => terms.current[selMenu.sid]?.paste(t)} />}
       <Runbooks open={runbooks} onClose={() => setRunbooks(false)} host={curS && !curS.closed && !curS.local ? curS.alias : undefined} term={curS ? terms.current[curS.sid] : null} tabId={curS?.sid} />
       <Toasts items={toasts} onClose={(id) => setToasts((ts) => ts.filter((x) => x.id !== id))} />
       <Spotlight open={spotlight} hosts={hosts} extras={extras} onClose={() => setSpotlight(false)} onPick={(a) => openTab(a)} />
@@ -942,7 +1012,7 @@ function SelectionMenu({
     </button>
   );
   return (
-    <div className="fixed z-50 min-w-44 rounded-lg bg-popover p-1 ring-1 ring-white/10" style={{ left: m.x, top: m.y }}>
+    <div className="fixed z-50 min-w-44 rounded-lg bg-popover p-1 ring-1 ring-foreground/10" style={{ left: m.x, top: m.y }}>
       <Item label="Copy" onClick={() => ClipboardSetText(m.text)} />
       <Item label="Paste selection" onClick={() => onPaste(m.text)} />
       {path && <Item label={`Open ${path.length > 30 ? '…' + path.slice(-28) : path} in Files`} onClick={() => onFiles(path)} />}

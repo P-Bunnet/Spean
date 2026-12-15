@@ -133,7 +133,7 @@ export function Runbooks({ open, onClose, host, term, tabId }: Props) {
                   Keep out of shell history (`cd` and `export` carry between steps; no sudo prompts or full-screen programs)
                 </Label>
                 {book.steps.map((s, j) => (
-                  <div key={j} className="grid gap-1 rounded-lg bg-muted/40 p-2 ring-1 ring-white/10">
+                  <div key={j} className="grid gap-1 rounded-lg bg-muted/40 p-2 ring-1 ring-foreground/10">
                     <div className="flex items-center gap-1">
                       <span className="w-5 text-[10px] text-muted-foreground">{j + 1}.</span>
                       <Input value={s.cmd} onChange={(e) => updStep(j, { cmd: e.target.value })} placeholder="command" className="h-7 font-mono text-xs" spellCheck={false} />

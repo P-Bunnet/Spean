@@ -7,6 +7,26 @@ milestones in `plan.md`.
 
 ## [Unreleased]
 
+### Added
+- **Hosts page** as the start page: search, group folders, grid or list view, sort by saved order, recent use or name. The house button shows it over open tabs.
+- **OS logos** on hosts. Spean reads `/etc/os-release` (or `uname`) once per host after the first successful connect, on a separate channel, so nothing lands in your shell history. Server audit logs may record it.
+- **Tab right-click menu:** close, close others, close to the right or left, close all.
+- **Terminal zoom:** ⌘ / Ctrl with + − 0, or with the scroll wheel.
+
+### Changed
+- The left panel is now a menu (Hosts, Keys, Runbooks, Run on many, Known hosts, Local terminal, Settings). Servers live on the Hosts page; ⌘K still jumps to any host.
+- Deleting a host, and quitting with unsaved editor changes, now ask first.
+- Saved hosts, settings and the vault keep their format. No migration.
+
+### Fixed
+- ⌘W closed a live session without the "confirm close" question.
+- Closing a tab while it was connecting left the session and its forwards running.
+- Quitting at the "Reopen tabs?" question lost the saved tab list.
+- "Paste selection" skipped the large-paste question and broadcast.
+- Notes that failed to load could be overwritten.
+- Tabs were cut in half when they overflowed the tab bar.
+- Borders were invisible on light themes; tabs and hosts were unreachable by keyboard.
+
 ## [0.24.2] — 2026-11-10
 
 ### Fixed

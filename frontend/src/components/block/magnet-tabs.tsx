@@ -3,6 +3,7 @@
 import { useState } from 'react';
 import { motion } from 'motion/react';
 import { X, type LucideIcon } from 'lucide-react';
+import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuSeparator, ContextMenuTrigger } from '@/components/ui/context-menu';
 
 export type MagnetTab = { id: string; label: string; closed?: boolean; activity?: 'output' | 'bell' };
 
@@ -11,25 +12,39 @@ type Props = {
   activeId?: string;
   onSelect(id: string): void;
   onClose(id: string): void;
+  onCloseMany(ids: string[]): void;
   icon?: LucideIcon; // the playful theme's mascot, before each label
 };
 
-export function MagnetTabs({ tabs, activeId, onSelect, onClose, icon: Icon }: Props) {
+export function MagnetTabs({ tabs, activeId, onSelect, onClose, onCloseMany, icon: Icon }: Props) {
   const [hovered, setHovered] = useState<string>();
   return (
-    <ul className="flex min-w-0 flex-1 overflow-x-auto">
-      {tabs.map((t) => {
+    <ul className="flex min-w-0 flex-1 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+      {tabs.map((t, i) => {
         const isActive = t.id === activeId;
+        const ids = tabs.map((x) => x.id);
+        const many: [string, string[]][] = [
+          ['Close others', ids.filter((x) => x !== t.id)],
+          ['Close to the right', ids.slice(i + 1)],
+          ['Close to the left', ids.slice(0, i)],
+          ['Close all', ids],
+        ];
         return (
-          <li
-            key={t.id}
-            onMouseEnter={() => setHovered(t.id)}
-            onMouseLeave={() => setHovered(undefined)}
-            onClick={() => onSelect(t.id)}
-            onAuxClick={(e) => e.button === 1 && onClose(t.id)}
-            className="group relative shrink-0 cursor-pointer"
-            style={{ '--wails-draggable': 'no-drag' } as React.CSSProperties}
-          >
+          <ContextMenu key={t.id}>
+            <ContextMenuTrigger
+              render={
+                <li
+                  tabIndex={0}
+                  onKeyDown={(e) => e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ') && onSelect(t.id)}
+                  onMouseEnter={() => setHovered(t.id)}
+                  onMouseLeave={() => setHovered(undefined)}
+                  onClick={() => onSelect(t.id)}
+                  onAuxClick={(e) => e.button === 1 && onClose(t.id)}
+                  className="group relative shrink-0 cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                  style={{ '--wails-draggable': 'no-drag' } as React.CSSProperties}
+                />
+              }
+            >
             <div
               className={`relative z-10 flex h-9 max-w-48 items-center gap-1 px-3 text-xs transition-opacity ${
                 isActive ? 'opacity-100' : 'opacity-50 hover:opacity-100'
@@ -43,7 +58,7 @@ export function MagnetTabs({ tabs, activeId, onSelect, onClose, icon: Icon }: Pr
                   e.stopPropagation();
                   onClose(t.id);
                 }}
-                className="invisible rounded p-0.5 hover:bg-white/10 group-hover:visible"
+                className="invisible rounded p-0.5 hover:bg-foreground/10 group-hover:visible group-focus-within:visible"
                 aria-label="Close tab"
               >
                 <X className="size-3" />
@@ -62,10 +77,20 @@ export function MagnetTabs({ tabs, activeId, onSelect, onClose, icon: Icon }: Pr
                 layout
                 layoutId="spean-tab-highlight"
                 transition={{ duration: 0.2, type: 'spring', bounce: 0 }}
-                className="absolute inset-0 rounded-sm bg-white/5"
+                className="absolute inset-0 rounded-sm bg-foreground/5"
               />
             )}
-          </li>
+            </ContextMenuTrigger>
+            <ContextMenuContent className="text-xs">
+              <ContextMenuItem onClick={() => onClose(t.id)}>Close</ContextMenuItem>
+              <ContextMenuSeparator />
+              {many.map(([label, targets]) => (
+                <ContextMenuItem key={label} disabled={!targets.length} onClick={() => onCloseMany(targets)}>
+                  {label}
+                </ContextMenuItem>
+              ))}
+            </ContextMenuContent>
+          </ContextMenu>
         );
       })}
     </ul>

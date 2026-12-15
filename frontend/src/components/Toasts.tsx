@@ -20,7 +20,7 @@ export function Toasts({ items, onClose }: { items: Toast[]; onClose(id: number)
               onClose(t.id);
             }}
             className={`pointer-events-auto flex cursor-pointer items-start gap-2 rounded-xl bg-popover/95 p-3 text-xs ring-1 backdrop-blur ${
-              t.tone === 'err' ? 'ring-red-500/40' : t.tone === 'warn' ? 'ring-amber-500/40' : t.tone === 'ok' ? 'ring-emerald-500/40' : 'ring-white/10'
+              t.tone === 'err' ? 'ring-red-500/40' : t.tone === 'warn' ? 'ring-amber-500/40' : t.tone === 'ok' ? 'ring-emerald-500/40' : 'ring-foreground/10'
             }`}
           >
             <div className="min-w-0 flex-1">
@@ -29,6 +29,7 @@ export function Toasts({ items, onClose }: { items: Toast[]; onClose(id: number)
             </div>
             <button
               type="button"
+              aria-label="Dismiss"
               className="shrink-0 text-muted-foreground hover:text-foreground"
               onClick={(e) => {
                 e.stopPropagation();

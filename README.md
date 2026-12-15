@@ -85,13 +85,13 @@ make cross-check   # vet + build for Windows/Linux without CGO
 
 | Action | How |
 |---|---|
-| Connect | Click a host in the sidebar, or `⌘K` and type |
+| Connect | Click a host on the Hosts page, or `⌘K` and type |
 | Connect to an ad-hoc host | Type `user@host:port` in the search box or the palette, press Enter |
 | New tab for the same host | Click it again |
 | Close tab | `×` on the tab, or middle-click |
 | Reconnect after drop | Press Enter in the dead tab |
 | Files | Folder icon in the tab bar. Double-click a folder to enter, double-click a file to download, drop files from Finder to upload |
-| Add / edit a host | `+` in the sidebar, or the pencil on a saved host |
+| Add / edit a host | **New host** on the Hosts page, or the pencil on a saved host |
 | Jump chain for a saved host | Comma-separated in the *Jump hosts* field: `bastion, ops@10.0.0.9:2222`. Each entry may be a config alias, a saved label, or a literal |
 
 ### Where things live
@@ -117,7 +117,7 @@ These rules are not optional and do not change between versions.
 ```
 ┌────────────────────────────────────────────────────────┐
 │  Frontend · React + Tailwind + shadcn/ui               │
-│  sidebar · tabs · xterm.js per tab · SFTP panel · ⌘K   │
+│  hosts · tabs    · xterm.js per tab · SFTP panel · ⌘K   │
 └───────────────────────┬────────────────────────────────┘
                         │ Wails bindings + events (per tab id)
 ┌───────────────────────┴────────────────────────────────┐

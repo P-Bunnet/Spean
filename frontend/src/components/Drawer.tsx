@@ -26,7 +26,7 @@ export function Drawer({ forwards, labels }: { forwards: forward.Forward[]; labe
     .join(' · ');
 
   return (
-    <div className="ring-1 ring-white/10 text-xs">
+    <div className="ring-1 ring-foreground/10 text-xs">
       <button type="button" className="flex w-full items-center gap-2 px-3 py-1 text-muted-foreground hover:bg-accent" onClick={() => setOpen((o) => !o)}>
         {open ? <ChevronDown className="size-3" /> : <ChevronUp className="size-3" />}
         {summary}

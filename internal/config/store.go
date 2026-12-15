@@ -34,6 +34,7 @@ type SavedHost struct {
 	DockerSock   string     `json:"dockerSock,omitempty"` // remote socket path; "" = off
 	Notes        string     `json:"notes,omitempty"`      // free text shown in the Notes pane
 	Theme        string     `json:"theme,omitempty"`      // terminal theme preset override
+	OS           string     `json:"os,omitempty"`         // detected on connect; only picks the icon
 }
 
 // Forward is a saved port forward. Auto = start on connect.
@@ -58,6 +59,7 @@ type hostMeta struct {
 	Starred     bool       `json:"starred,omitempty"`
 	LastConnect int64      `json:"lastConnect,omitempty"`
 	Notes       string     `json:"notes,omitempty"`
+	OS          string     `json:"os,omitempty"`
 }
 
 // storeVersion is the hosts.json format version. Bump only with a migration in loadSaved.
@@ -471,4 +473,36 @@ func SetRunbooks(r []Runbook) error {
 	defer savedMu.Unlock()
 	runbooks = r
 	return writeSaved(m)
+}
+
+// OS is the detected operating system of alias, "" if not looked up yet.
+func OS(alias string) string {
+	m := loadSaved()
+	savedMu.Lock()
+	defer savedMu.Unlock()
+	if h, ok := m[alias]; ok {
+		return h.OS
+	}
+	return meta[alias].OS
+}
+
+// SetOS records the detected OS. Unknown aliases (literal user@host) are not remembered.
+func SetOS(alias, name string) bool {
+	m := loadSaved()
+	if storeErr != nil {
+		return false
+	}
+	savedMu.Lock()
+	defer savedMu.Unlock()
+	if h, ok := m[alias]; ok {
+		h.OS = name
+		m[alias] = h
+	} else if _, ok := meta[alias]; ok || Get(alias, "HostName") != "" {
+		mm := meta[alias]
+		mm.OS = name
+		meta[alias] = mm
+	} else {
+		return false
+	}
+	return writeSaved(m) == nil
 }

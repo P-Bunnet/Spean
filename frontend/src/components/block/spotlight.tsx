@@ -81,6 +81,7 @@ export function Spotlight({ open, hosts, extras = [], onClose, onPick }: Props) 
             <div className="flex h-14 items-center gap-3 px-5">
               <Search className="size-5 text-neutral-400" />
               <input
+              aria-label="Search hosts and commands"
                 ref={input}
                 value={q}
                 onChange={(e) => {

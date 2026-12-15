@@ -176,7 +176,7 @@ export function SettingsDialog({ open, onClose, onImported }: { open: boolean; o
               )}
             </span>
           </Row>
-          <div className="mt-1 grid gap-1 rounded-xl bg-muted/40 p-2 ring-1 ring-white/10">
+          <div className="mt-1 grid gap-1 rounded-xl bg-muted/40 p-2 ring-1 ring-foreground/10">
             <p className="text-[11px] text-muted-foreground">Spean {ver} · AGPL-3.0 · github.com/P-Bunnet/Spean</p>
             <p className="text-[11px] text-muted-foreground">
               Created by Bunnet Phoung ·{' '}

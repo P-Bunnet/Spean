@@ -60,10 +60,11 @@ export function HistoryPalette({ open, host, onClose, onPick }: Props) {
           className="fixed inset-0 z-50 flex flex-col items-center justify-start bg-black/40 pt-[14vh]"
           onClick={onClose}
         >
-          <div onClick={(e) => e.stopPropagation()} className="w-full max-w-2xl overflow-hidden rounded-3xl bg-popover/95 ring-1 ring-white/10 backdrop-blur-xl">
+          <div onClick={(e) => e.stopPropagation()} className="w-full max-w-2xl overflow-hidden rounded-3xl bg-popover/95 ring-1 ring-foreground/10 backdrop-blur-xl">
             <div className="flex h-12 items-center gap-3 px-5">
               <Search className="size-4 text-muted-foreground" />
               <input
+            aria-label="Search command history"
                 ref={input}
                 value={q}
                 onChange={(e) => {
@@ -88,7 +89,7 @@ export function HistoryPalette({ open, host, onClose, onPick }: Props) {
                     onPick(r.cmd, true);
                     onClose();
                   }}
-                  className={`flex cursor-pointer items-center gap-3 rounded-xl px-3 py-1.5 ${i === cursor ? 'bg-white/10' : ''}`}
+                  className={`flex cursor-pointer items-center gap-3 rounded-xl px-3 py-1.5 ${i === cursor ? 'bg-foreground/10' : ''}`}
                 >
                   <History className={`size-3.5 shrink-0 ${r.exit ? 'text-red-400' : 'text-muted-foreground'}`} />
                   <span className="min-w-0 flex-1 truncate">{r.cmd}</span>

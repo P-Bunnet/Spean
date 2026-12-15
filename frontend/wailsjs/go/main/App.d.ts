@@ -127,6 +127,8 @@ export function SetRunbooks(arg1:Array<config.Runbook>):Promise<void>;
 
 export function SetSnippets(arg1:Array<config.Favorite>):Promise<void>;
 
+export function SetUnsaved(arg1:boolean):Promise<void>;
+
 export function Settings():Promise<config.Settings>;
 
 export function Snippets():Promise<Array<config.Favorite>>;

@@ -14,6 +14,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/pkg/sftp"
@@ -55,12 +56,14 @@ type App struct {
 	mu      sync.Mutex
 	tabs    map[string]*tab
 	prompts map[string]chan string
+	unsaved atomic.Bool           // an editor tab has unsaved changes
 	steps   map[string]*stepShell // open step shells by run id
+	pending map[string]*tab       // connects still dialing; Disconnect cancels them
 	nextID  int
 }
 
 func NewApp() *App {
-	a := &App{tabs: map[string]*tab{}, prompts: map[string]chan string{}, steps: map[string]*stepShell{}}
+	a := &App{tabs: map[string]*tab{}, prompts: map[string]chan string{}, steps: map[string]*stepShell{}, pending: map[string]*tab{}}
 	a.xfer = transfer.New(config.LoadSettings().Concurrency) // ponytail: read once; change applies at next launch
 	a.xfer.Resolve = a.fs
 	a.xfer.Emit = func(j *transfer.Job) { runtime.EventsEmit(a.ctx, "transfer:update", j) }
@@ -72,6 +75,23 @@ func NewApp() *App {
 }
 
 func (a *App) startup(ctx context.Context) { a.ctx = ctx }
+
+// SetUnsaved is how the frontend says an editor has changes that quitting would lose.
+func (a *App) SetUnsaved(v bool) { a.unsaved.Store(v) }
+
+// beforeClose returns true to keep the app open.
+func (a *App) beforeClose(ctx context.Context) bool {
+	if !a.unsaved.Load() {
+		return false
+	}
+	// Yes/No only: the one button set every platform's native dialog supports.
+	r, err := runtime.MessageDialog(ctx, runtime.MessageDialogOptions{
+		Type: runtime.QuestionDialog, Title: "Unsaved changes",
+		Message: "Quit without saving your edited files?",
+		Buttons: []string{"Yes", "No"}, DefaultButton: "No", CancelButton: "No",
+	})
+	return err == nil && r != "Yes"
+}
 
 func (a *App) shutdown(ctx context.Context) {
 	a.mu.Lock()
@@ -135,6 +155,8 @@ func (a *App) Connect(id, alias string, cols, rows int) error {
 	if err != nil {
 		return err
 	}
+	t := &tab{alias: alias, stop: make(chan struct{})}
+	a.begin(id, t)
 	var failedAddr string
 	chain, err := sshx.DialChain(hops, target, a, func(alias, status string, err error) {
 		p := Progress{Alias: alias, Status: status}
@@ -151,7 +173,7 @@ func (a *App) Connect(id, alias string, cols, rows int) error {
 	if err != nil {
 		return errors.New(sshx.Explain(errors.Unwrap(err), failedAddr)) // hop N (addr): prefix stripped, sentence kept
 	}
-	t := &tab{alias: alias, chain: chain, stop: make(chan struct{})}
+	t.chain = chain
 	sess, err := session.Start(chain.Client(), cols, rows,
 		session.Options{ForwardAgent: target.ForwardAgent, Snippet: target.Snippet},
 		func(b []byte) { a.emitData(id, t, b) }, // []byte → base64 in JSON, binary-safe
@@ -164,11 +186,14 @@ func (a *App) Connect(id, alias string, cols, rows int) error {
 		return err
 	}
 	t.sess = sess
-	a.mu.Lock()
-	a.tabs[id] = t
-	a.mu.Unlock()
+	if !a.claim(id, t) { // tab closed while dialing: leave nothing behind
+		sess.Close()
+		chain.Close()
+		return errors.New("cancelled")
+	}
 	config.Touch(alias)
 	go a.keepalive(t)
+	go a.detectOS(alias, chain.Client())
 	if h := config.Lookup(alias); h != nil {
 		for _, f := range h.Forwards {
 			if f.Auto {
@@ -290,7 +315,31 @@ func (a *App) Resize(id string, cols, rows int) {
 	}
 }
 
-func (a *App) Disconnect(id string) { a.closeTab(id, nil) }
+func (a *App) Disconnect(id string) {
+	a.mu.Lock()
+	delete(a.pending, id)
+	a.mu.Unlock()
+	a.closeTab(id, nil)
+}
+
+// begin marks t as the connect in flight for tab id.
+func (a *App) begin(id string, t *tab) {
+	a.mu.Lock()
+	a.pending[id] = t
+	a.mu.Unlock()
+}
+
+// claim makes t the live tab, unless it was closed or superseded while dialing.
+func (a *App) claim(id string, t *tab) bool {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	if a.pending[id] != t {
+		return false
+	}
+	delete(a.pending, id)
+	a.tabs[id] = t
+	return true
+}
 
 // closeTab tears down tab id. If only is non-nil, it only acts when that is still the live tab.
 func (a *App) closeTab(id string, only *tab) {

@@ -54,7 +54,7 @@ export function RightPane({ tab, onTab, onClose, dockerAvailable, notesAvailable
       animate={{ x: 0, opacity: 1 }}
       transition={{ type: 'spring', bounce: 0.15, duration: 0.25 }}
       style={{ width: w }}
-      className="relative flex min-h-0 shrink-0 flex-col bg-background ring-1 ring-white/10 @container"
+      className="relative flex min-h-0 shrink-0 flex-col bg-background ring-1 ring-foreground/10 @container"
     >
       <div onMouseDown={drag} className="absolute inset-y-0 -left-1 z-20 w-2 cursor-col-resize hover:bg-brand/50" title="Drag to resize" />
       <div className="flex h-9 items-center gap-1 px-2">

@@ -53,6 +53,7 @@ type Entry struct {
 	LastConnect int64    `json:"lastConnect,omitempty"`
 	Theme       string   `json:"theme,omitempty"`
 	HasNotes    bool     `json:"hasNotes,omitempty"`
+	OS          string   `json:"os,omitempty"`
 	Order       int      `json:"-"`
 }
 
@@ -63,13 +64,13 @@ func Hosts() []Entry {
 	seen := map[string]bool{}
 	for _, h := range loadSaved() {
 		out = append(out, Entry{Alias: h.Label, Group: h.Group, Tags: h.Tags, Saved: true, HostName: h.Address, User: h.User,
-			Color: h.Color, Starred: h.Starred, LastConnect: h.LastConnect, Order: h.Order, Theme: h.Theme, HasNotes: h.Notes != ""})
+			Color: h.Color, Starred: h.Starred, LastConnect: h.LastConnect, Order: h.Order, Theme: h.Theme, HasNotes: h.Notes != "", OS: h.OS})
 		seen[h.Label] = true
 	}
 	for _, a := range configAliases() {
 		if !seen[a] {
 			mm := meta[a]
-			out = append(out, Entry{Alias: a, HostName: Get(a, "HostName"), User: Get(a, "User"), Starred: mm.Starred, LastConnect: mm.LastConnect, HasNotes: mm.Notes != ""})
+			out = append(out, Entry{Alias: a, HostName: Get(a, "HostName"), User: Get(a, "User"), Starred: mm.Starred, LastConnect: mm.LastConnect, HasNotes: mm.Notes != "", OS: mm.OS})
 		}
 	}
 	sort.Slice(out, func(i, j int) bool {

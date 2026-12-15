@@ -104,6 +104,12 @@ export async function saveSettings(s: config.Settings) {
   current = s;
   notify();
 }
+/** Terminal zoom: delta px, or 0 to reset to the default. Saved, so it sticks. */
+export function zoomFont(delta: number) {
+  if (!current) return;
+  const fontSize = delta ? Math.min(40, Math.max(6, current.fontSize + delta)) : 13;
+  if (fontSize !== current.fontSize) saveSettings(new config.Settings({ ...current, fontSize }));
+}
 /** Apply without saving (live preview in the settings dialog). */
 export function previewSettings(s: config.Settings) {
   current = s;

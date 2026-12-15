@@ -24,6 +24,7 @@ export type TermHandle = {
    * needs a hook installed in the remote shell, which would leave traces in the server's history. */
   run(text: string, enter?: boolean): boolean;
   search(open: boolean): void;
+  paste(text: string): void; // same guards as Ctrl+V: large-paste confirm, bracketed paste, broadcast
   pause(p: boolean): void; // log tabs: stop rendering, keep the stream; resume flushes
   clear(): void;
 };
@@ -63,6 +64,7 @@ export const Term = forwardRef<TermHandle, Props>(function Term({ id, hidden, cl
   const bellRef = useRef(true);
   const copyOnSelect = useRef(false);
   const paused = useRef(false);
+  const pasteRef = useRef<(text: string) => void>(() => {});
   const backlog = useRef<Uint8Array[]>([]);
   const [find, setFind] = useState<string | null>(null);
   const settings = useSettings();
@@ -105,10 +107,11 @@ export const Term = forwardRef<TermHandle, Props>(function Term({ id, hidden, cl
       pasteCb.current(text).then((ok) => ok && t.paste(text));
     };
     const pasteText = (text: string) => {
-      if (!text) return;
+      if (!text || closedRef.current) return;
       if (text.includes('\n') && pasteCb.current) pasteCb.current(text).then((ok) => ok && t.paste(text));
       else t.paste(text);
     };
+    pasteRef.current = pasteText;
     host.addEventListener('paste', onPasteEv, true);
     // Windows and Linux: Ctrl+C copies when text is selected (otherwise it still interrupts), Ctrl+Shift+C copies,
     // Ctrl+V and Ctrl+Shift+V paste, Ctrl+F searches. On macOS these are ⌘ shortcuts that never reach the shell.
@@ -116,6 +119,7 @@ export const Term = forwardRef<TermHandle, Props>(function Term({ id, hidden, cl
       t.attachCustomKeyEventHandler((e) => {
         if (e.type !== 'keydown' || !e.ctrlKey || e.altKey || e.metaKey) return true;
         const k = e.key.toLowerCase();
+        if ('+=-0'.includes(k)) return false; // zoom: bubbles to App instead of sending ^_ to the shell
         if (k === 'c' && (e.shiftKey || t.hasSelection())) {
           if (t.hasSelection()) ClipboardSetText(t.getSelection());
           t.clearSelection();
@@ -210,6 +214,7 @@ export const Term = forwardRef<TermHandle, Props>(function Term({ id, hidden, cl
     reset: () => term.current?.reset(),
     focus: () => term.current?.focus(),
     fit: () => fitRef.current?.fit(),
+    paste: (text) => pasteRef.current(text),
     size: () => ({ cols: term.current?.cols ?? 80, rows: term.current?.rows ?? 24 }),
     run: (text, enter = true) => {
       if (closedRef.current) return false;
@@ -249,6 +254,7 @@ export const Term = forwardRef<TermHandle, Props>(function Term({ id, hidden, cl
             autoFocus
             value={find}
             placeholder="Find"
+            aria-label="Find in terminal"
             onChange={(e) => {
               setFind(e.target.value);
               searchRef.current?.findNext(e.target.value, { incremental: true, ...opts });
@@ -260,13 +266,13 @@ export const Term = forwardRef<TermHandle, Props>(function Term({ id, hidden, cl
             }}
             className="h-6 w-48 text-xs"
           />
-          <Button size="icon-xs" variant="ghost" onClick={() => searchRef.current?.findPrevious(find, opts)}>
+          <Button aria-label="Previous match" size="icon-xs" variant="ghost" onClick={() => searchRef.current?.findPrevious(find, opts)}>
             <ChevronUp />
           </Button>
-          <Button size="icon-xs" variant="ghost" onClick={() => searchRef.current?.findNext(find, opts)}>
+          <Button aria-label="Next match" size="icon-xs" variant="ghost" onClick={() => searchRef.current?.findNext(find, opts)}>
             <ChevronDown />
           </Button>
-          <Button size="icon-xs" variant="ghost" onClick={() => setFind(null)}>
+          <Button aria-label="Close find" size="icon-xs" variant="ghost" onClick={() => setFind(null)}>
             <X />
           </Button>
         </div>

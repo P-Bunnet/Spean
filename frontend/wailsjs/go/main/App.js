@@ -246,6 +246,10 @@ export function SetSnippets(arg1) {
   return window['go']['main']['App']['SetSnippets'](arg1);
 }
 
+export function SetUnsaved(arg1) {
+  return window['go']['main']['App']['SetUnsaved'](arg1);
+}
+
 export function Settings() {
   return window['go']['main']['App']['Settings']();
 }
