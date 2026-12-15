@@ -35,25 +35,25 @@ The design goal is simple: one screen, keyboard first, defaults that are already
 |---|---|
 | 🔗 **Unlimited hops** | `ProxyJump` chains resolved recursively with OpenSSH `-J` semantics. Per-hop progress (`bastion ✓ → dmz ✓ → target …`) and errors that name the hop that failed. |
 | 📄 **Your config, untouched** | Reads `~/.ssh/config` including `Include`. Spean never writes to it. Hosts you add in the UI live in a separate `hosts.json`. |
-| 🗂 **Tabs** | Every tab is its own chain and its own PTY. Resize propagates to the remote, so `vim` and `htop` render correctly. |
+| 🏠 **Hosts page** | Find a host by name, address, user, group or tag. Group folders, grid or list, sort by saved order, recent use or name. Server OS logos. |
+| 🗂 **Tabs & panes** | Every tab is its own chain and PTY. Drag a tab onto the terminal for side-by-side or stacked panes, broadcast input to them, right-click to close others or all. ⌘ / Ctrl `+` `−` `0` zooms. |
 | 🔁 **Keepalive + reconnect** | 30 s keepalive. When a session drops, press Enter to reconnect through the same chain. |
 | ⌘K **Spotlight** | Palette that searches alias, group, and tag. Enter with no match connects to a literal `user@host`. |
 | 📁 **Dual-pane files** | Local and remote (or remote and remote) side by side. Drag between panes, `⌘`-drag to move, drop from Finder. Directories, progress, cancel, retry. |
-| ★ **Favorite commands** | Per-host chips, `⌘1`–`⌘9`, star the last command, import from remote history, Docker/Swarm/Git/systemd packs, `{{placeholders}}`, drop a file onto a chip to run with it. |
+| ★ **Favorite commands** | Per-host chips, `⌘1`–`⌘9`, star a selection, Docker/Swarm/Git/systemd packs, `{{placeholders}}`, drop a file onto a chip to run with it, optionally kept out of the server's shell history. |
 | ✎ **Editor** | CodeMirror tab for local and remote files, atomic save, `sudo` save for root-owned files. |
 | 🔐 **Vault** | Optional. Passwords, passphrases and keys encrypted with argon2id + XChaCha20-Poly1305 under a master password. `⌘L` locks. |
 | 🔑 **Keys** | Generate ed25519, copy public key, install on a host in one click. |
 | ⇄ **Port forwarding** | `-L`, `-R`, SOCKS `-D` through any chain, saved per host, drawer with stop and open-in-browser. |
 | 🐳 **Docker over SSH** | Remote Docker socket bridged to a local unix socket through all hops; `DOCKER_HOST` or a docker context. |
 | ⌨ **Local terminal** | One tab for the local shell. |
-| ⚡ **Many hosts** | Multi-exec with streamed output, broadcast input, split panes, Swarm cluster groups with node mapping. |
+| ⚡ **Many hosts** | Multi-exec with streamed output, Swarm cluster groups with node mapping. |
 | ⌘K **Verb palette** | Every action from one box: connect, forward, run favorite, files, log, lock. Session restore and logging. |
-| ⌘R **History** | Every command you ran, on every host, searchable; right-click a selection to open it in Files, forward its port, or star it. |
+| ⌘R **History** | Commands Spean ran for you (favorites, runbooks, palette), searchable across hosts; right-click a selection to open it in Files, forward its port, or star it. |
 | 📓 **Runbooks & notes** | Step-by-step command sequences with checkpoints; free-text notes per host; Ports pane with one-click forwards. |
 | 🔁 **Resilient** | Shared logins per bastion, auto-reconnect with backoff, export/import of everything. |
 | 🐋 **Docker & Swarm panel** | Services, tasks, nodes, stacks, containers as tables; logs, shell, scale, drain from a right-click; shell into a task on the node that runs it; click a published port to forward and open it. |
 | ⚙ **Settings** | Font, 25 themes (12 playful, with their own art), cursor, scrollback, keepalive, live preview. |
-| 🔗 **Shared directory** | Click a folder and the shell `cd`s there; `cd` in the shell and the panel follows (OSC 7 prompt hook, bash/zsh). |
 | 🔐 **Host keys verified** | `known_hosts` checked on every hop. First connect shows the fingerprint. Changed keys fail hard. No bypass flag exists. |
 | 🔑 **Agent first** | `ssh-agent`, then identity files, then password / keyboard-interactive. Agent forwarding per host. |
 | ✍️ **Host editor** | Label, address, port, user, key, jump chain, group, tags, agent forwarding, startup snippet. |
@@ -64,7 +64,7 @@ Binaries for every release are on the [Releases](https://github.com/P-Bunnet/Spe
 
 | | |
 |---|---|
-| **macOS** | `brew install --cask P-Bunnet/tap/spean` — or download the zip. Builds are ad-hoc signed, not notarised (no paid Apple developer account): on first launch **right-click → Open**, or `xattr -dr com.apple.quarantine Spean.app`. Homebrew skips that prompt. |
+| **macOS** | Download the universal zip. Builds are ad-hoc signed, not notarised (no paid Apple developer account): after the first blocked launch, open **System Settings → Privacy & Security → Open Anyway**, or run `xattr -dr com.apple.quarantine Spean.app`. |
 | **Linux** | `spean-vX.Y.Z-linux-amd64.tar.gz` → `./spean`. Needs GTK 3 and WebKitGTK 4.1 (`libwebkit2gtk-4.1-0` on Debian/Ubuntu). |
 | **Windows** | `winget install P-Bunnet.Spean` once the manifest is merged, or the zip. Unsigned: SmartScreen → **More info → Run anyway**. Local terminal tab is not available on Windows yet. |
 
@@ -88,7 +88,12 @@ make cross-check   # vet + build for Windows/Linux without CGO
 | Connect | Click a host on the Hosts page, or `⌘K` and type |
 | Connect to an ad-hoc host | Type `user@host:port` in the search box or the palette, press Enter |
 | New tab for the same host | Click it again |
-| Close tab | `×` on the tab, or middle-click |
+| Close tabs | `×` or middle-click; right-click for close others, to the right, to the left, or all |
+| Back to the Hosts page | House button in the tab bar, or **Hosts** in the left menu |
+| Split panes | `⌘D` / `⌘E` for another shell on the same host, or drag a tab onto the terminal |
+| Broadcast input | `⌘⇧B` (`Ctrl+Shift+B`) |
+| Zoom the terminal | `⌘` / `Ctrl` with `+` `−` `0`, or with the scroll wheel |
+| Left menu | `⌘B` cycles full, icons, hidden |
 | Reconnect after drop | Press Enter in the dead tab |
 | Files | Folder icon in the tab bar. Double-click a folder to enter, double-click a file to download, drop files from Finder to upload |
 | Add / edit a host | **New host** on the Hosts page, or the pencil on a saved host |
@@ -110,14 +115,15 @@ These rules are not optional and do not change between versions.
 - **Agent first.** If your key is in `ssh-agent`, Spean never touches the key file.
 - **Decrypted keys live in memory only**, for the lifetime of the session.
 - **Nothing is stored unless you ask.** Passwords and passphrases are asked at connect time. Tick *Remember in vault* and they go into `vault.json`, encrypted with XChaCha20-Poly1305 under an argon2id key from your master password. The key lives in memory only; `⌘L` drops it.
-- **No network calls** other than the SSH connections you start.
+- **OS lookup.** After the first successful connect to a saved or config host, Spean runs `cat /etc/os-release || uname -s` once, on a separate channel, to pick its logo. Server audit logs may record it.
+- **No network calls** other than the SSH connections you start and the opt-in update check.
 
 ## Architecture
 
 ```
 ┌────────────────────────────────────────────────────────┐
 │  Frontend · React + Tailwind + shadcn/ui               │
-│  hosts · tabs    · xterm.js per tab · SFTP panel · ⌘K   │
+│  Hosts page · tabs & panes · xterm.js · files · ⌘K     │
 └───────────────────────┬────────────────────────────────┘
                         │ Wails bindings + events (per tab id)
 ┌───────────────────────┴────────────────────────────────┐
@@ -147,7 +153,7 @@ make check      # go vet + tsc
 make test       # go test ./...
 make gen        # regenerate frontend/wailsjs after changing bound methods
 make build-all  # macOS universal + Linux + Windows into dist/
-make release VERSION=0.24.0   # checks, then commit, tag and push: publishes the release
+make release VERSION=0.26.0   # checks, then commit, tag and push: publishes the release
 ```
 
 Things that bite:
@@ -185,13 +191,15 @@ See [plan.md](plan.md) for the full handoff: repo map, API, mechanics, known gap
 | v0.21 | Runbooks: step-by-step command sequences with checkpoints | ✅ |
 | v0.22 | Ports pane: what is listening, one-click forward | ✅ |
 | v0.23 | Public repo: AGPL-3.0, release CI for three platforms, Homebrew/winget packaging, opt-in update check | ✅ |
-| v1.0 | Verified on real hosts across all three platforms, notarised macOS build, signed Windows build | planned |
+| v0.24 | 25 themes, history-free commands, login shell hook removed, Windows fixes, signing pipeline | ✅ |
+| v0.25 | Hosts page with OS logos, menu sidebar, drag-to-split panes, tab menu, terminal zoom, safer close and quit | ✅ |
+| v1.0 | Verified on real hosts across all three platforms, signed Windows build, macOS signing decision | planned |
 
 Details in [plan.md](plan.md). History in [CHANGELOG.md](CHANGELOG.md).
 
 ## Status
 
-Early, moving fast. Everything through v0.23 is built and type-checked; end-to-end behaviour against real bastions, Swarm clusters and Windows agents needs more eyes than one — issues with your setup details are the most useful thing you can send. Read the changelog before upgrading.
+Early, moving fast. Everything through v0.25 is built and tested automatically where there is logic to test; end-to-end behaviour against real bastions, Swarm clusters and Windows agents needs more eyes than one — issues with your setup details are the most useful thing you can send. Read the changelog before upgrading.
 
 ## Contributing
 

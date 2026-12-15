@@ -46,7 +46,7 @@ This is the one document to read before touching the code. Part 0 is what Spean 
 
 ---
 
-## Part 1 — Current state (handoff, 2026-09-21)
+## Part 1 — Current state (handoff, 2026-09-21; releases since are under Part 2)
 
 ### Status in one paragraph
 
@@ -94,6 +94,7 @@ files.go                CountTree/DeleteTree/Chmod/SearchFiles/ReadPreview/DiskU
 history.go              HistoryAdd/HistorySearch over <data dir>/history.jsonl
 export.go               ExportAll/ImportAll (bundle), DataDir/OpenDataDir
 version.go              Version (ldflags), CheckUpdate (GitHub releases API, opt-in)
+os.go                   one-time server OS lookup for the host logo (+ test)
 internal/config/        config.go (~/.ssh/config, Resolve, recursive Include), store.go (hosts.json v1: hosts, meta, snippets,
                         groups, runbooks; migration; MergeStore; rolling backups), settings.go (+ tests)
 internal/sshx/          sshx.go (DialChain, auth order, vault-aware), pool.go (shared logins), explain.go (+ test),
@@ -102,13 +103,16 @@ internal/session/       session.go (remote PTY), local.go (creack/pty)
 internal/transfer/      fs.go (Local/Remote FS), engine.go (jobs, queue, conflicts, progress, cancel, retry; + test)
 internal/forward/       forward.go (-L/-R/-D/docker; built-in SOCKS5 CONNECT), listen_unix.go / listen_windows.go
 internal/vault/         vault.go (+ test)
-frontend/src/App.tsx    shell: grid [sidebar][main][right]; tabs = TermTab{sessions[],dir,focus} | EditorTab; keymap; vault flow;
+frontend/src/App.tsx    shell: grid [menu][main][right]; tabs = TermTab{sessions[],dir,focus} | EditorTab; keymap; vault flow;
                         restore; broadcast; auto-reconnect; toasts; palette verbs; selection menu
 frontend/src/components/
   Term.tsx              xterm per session: run(), search, paste guard, pause/clear,
                         activity/selection hooks, per-host theme, ResizeObserver refit
   Editor.tsx            CodeMirror; atomic save; sudo save; read-only text tabs
-  HostList.tsx          sidebar (full / icon rail): groups, star, reorder, status, docker badge, cluster menu, notes icon
+  HostsHome.tsx         start page: search, group folders, grid/list, sort, drag reorder, OS logos
+  HostMenu.tsx          right-click menu of one host and shared host helpers
+  NavRail.tsx           left menu (full / icons)
+  PaneGrid.tsx          pane positions, dividers, drop zone for dragged tabs
   HostEditor.tsx        route strip + hop picker, Host/Route/Shell/Forwards&Docker/Organise, Test connection, Save & connect
   RightPane.tsx         resizable right slot: Files · Docker · Ports · Notes
   FileBrowser.tsx/Pane.tsx  dual/single pane files: DnD, clipboard, search, quick look, chmod, recursive delete, disk chip
@@ -119,7 +123,7 @@ frontend/src/components/
   Runbooks.tsx          step-by-step runner with checkpoints
   HistoryPalette.tsx    ⌘R command history across hosts
   MultiExec.tsx, ClusterDialog.tsx, ForwardDialog.tsx, KeyManager.tsx, VaultDialog.tsx, PromptDialog.tsx,
-  SettingsDialog.tsx, Onboarding.tsx, EmptyState.tsx, Drawer.tsx, SplitView.tsx, Toasts.tsx
+  SettingsDialog.tsx, Onboarding.tsx, EmptyState.tsx, Drawer.tsx, Toasts.tsx
   block/                magnet-tabs, spotlight (sections), jelly-loader, dotted-grid (shapes prop)
 frontend/src/lib/       settings.ts (store + themes + live preview), drops.ts (Finder drop router), keys.ts (MOD label)
 frontend/src/packs/     Docker / Swarm / Git / systemd favorite packs
@@ -452,6 +456,16 @@ Files: `files.go` (CountTree/DeleteTree/Chmod/SearchFiles/ReadPreview/DiskUsage)
 
 AGPL-3.0; `release.yml` on tags; ad-hoc macOS signing; Homebrew cask + winget manifests generated per release (`packaging/`); opt-in update check (`version.go`).
 
+### v0.24 — Themes, history-free commands, Windows fixes ✅ (2026-11)
+
+Login shell hook removed; "Keep out of shell history" via step shells; 25 themes; SignPath-ready release pipeline; Windows/Linux copy, paste and search.
+
+### v0.25 — Hosts page, panes, safer closing ✅ (2026-12-15)
+
+Hosts page (search, groups, grid/list, sort, OS logos); sidebar became a menu; drag a tab onto the terminal to split; tab right-click menu; terminal zoom; confirmations for delete and unsaved quit; fixes for ⌘W, closing mid-connect and lost session restore.
+
+Open follow-ups, none started: mixed grid layouts (one direction per tab today); Snippets and Port forwarding pages in the menu (both need a connected session today); Homebrew tap `P-Bunnet/homebrew-tap` (not created yet).
+
 ### v1.0 — Verified release  ← gate, not features
 
 v1.0 means: the manual checklist in Part 1 passed on real hosts on macOS, Linux and Windows; a CI sshd smoke test exists; notarised macOS build and signed Windows build (or a documented decision not to). Nothing else is required. Already done from the original v1.0 list: Windows/Linux builds, Windows agent via go-winio, opt-in update check, bastion connection sharing. Still open: signing/notarisation (see `packaging/README.md`), release checklist with migration fixtures from each previous `hosts.json` version (only v1 exists so far).
@@ -479,7 +493,7 @@ Separate repo (`P-Bunnet/pbunnet.com`), not inside this one. Spean stays a produ
 
 Timeline entries (date, title, text), a short bio, which links to show, and the four screenshots. Everything else is derivable from this repo.
 
-## Part 4 — Assist: AI in the client (v0.24)
+## Part 4 — Assist: AI in the client (not scheduled)
 
 Off by default. Nothing leaves the machine until the user picks a provider. Two providers behind one interface; the features do not know which one answers.
 
@@ -526,7 +540,7 @@ Not doing: local model bundled in the app (users install Ollama; the app links t
 ## Working agreements for whoever continues
 
 - Do not commit or push unless the owner says so. Everything since v0.5 is uncommitted in the working tree on purpose.
-- Versions stay 0.x until the v1.0 gate above is met. Next feature version is v0.24 — Assist (Part 4).
+- Versions stay 0.x until the v1.0 gate above is met. Assist (Part 4) has no version yet.
 - Read Part 0's security rules, then `internal/config`, `internal/sshx`, `app.go` before touching connection flow. Trace one `Connect` end to end.
 - Any new user prompt goes through `PromptDialog` (WKWebView has no native dialogs).
 - Regenerate bindings after changing bound method signatures; Wails only supports `(T, error)` returns.
