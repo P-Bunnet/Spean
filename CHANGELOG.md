@@ -7,6 +7,8 @@ milestones in `plan.md`.
 
 ## [Unreleased]
 
+## [0.25.0] — 2026-12-15
+
 ### Added
 - **Hosts page** as the start page: search, group folders, grid or list view, sort by saved order, recent use or name. The house button shows it over open tabs.
 - **OS logos** on hosts. Spean reads `/etc/os-release` (or `uname`) once per host after the first successful connect, on a separate channel, so nothing lands in your shell history. Server audit logs may record it.
