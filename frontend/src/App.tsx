@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { MOD, setPlatform } from '@/lib/keys';
-import { Container, Eraser, FileText, FolderOpen, House, PanelLeft, Lock, LockOpen, Pause, Play, Radio, Search, Settings2, SplitSquareHorizontal, SplitSquareVertical } from 'lucide-react';
+import { Container, Eraser, FileText, FolderOpen, ExternalLink, House, PanelLeft, X, Lock, LockOpen, Pause, Play, Radio, Search, Settings2, SplitSquareHorizontal, SplitSquareVertical } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -29,7 +29,7 @@ import { Onboarding } from '@/components/Onboarding';
 import { PromptDialog } from '@/components/PromptDialog';
 import { SettingsDialog } from '@/components/SettingsDialog';
 import { decorFor } from '@/components/ThemeDecor';
-import { SplitView } from '@/components/SplitView';
+import { Dividers, DropZone, fractions, paneRect, type Side } from '@/components/PaneGrid';
 import { Toasts, type Toast } from '@/components/Toasts';
 import { VaultDialog } from '@/components/VaultDialog';
 import { MagnetTabs } from '@/components/block/magnet-tabs';
@@ -47,7 +47,7 @@ import { loadSettings, saveSettings, zoomFont, themes, useSettings, applyTheme }
 type Hop = { alias: string; status: 'connecting' | 'ok' | 'error'; err?: string };
 /** One shell. Backend ids, events and Term handles are keyed by sid. */
 type Session = { sid: string; alias: string; hops: Hop[]; status: string; closed: boolean; local?: boolean; log?: string; title?: string; paused?: boolean; activity?: 'output' | 'bell' };
-type TermTab = { kind: 'term'; id: string; sessions: Session[]; dir: 'row' | 'col'; focus: string };
+type TermTab = { kind: 'term'; id: string; sessions: Session[]; dir: 'row' | 'col'; focus: string; sizes?: number[] };
 type EditorTab = { kind: 'editor'; id: string; src: string; path: string; dirty: boolean; text?: string };
 type Tab = TermTab | EditorTab;
 const glyph = { connecting: '…', ok: '✓', error: '✗' };
@@ -82,6 +82,7 @@ export default function App() {
   };
   const [goto, setGoto] = useState<{ sid: string; path: string; n: number } | undefined>();
   const [right, setRight] = useState<RightTab | null>(null); // Files or Docker in the right slot
+  const [dragTab, setDragTab] = useState<string | null>(null); // tab being dragged onto the terminals
   const [home, setHome] = useState(false); // start page shown over open tabs
   const [sidebar, setSidebar] = useState<'full' | 'icons' | 'hidden'>(() => (ls('spean.sidebar') as 'full' | 'icons' | 'hidden') || 'full');
   const [mac, setMac] = useState(false); // hidden title bar: traffic lights sit over our chrome
@@ -349,18 +350,45 @@ export default function App() {
       setActive((before.slice(i).find((t) => !ids.includes(t.id)) ?? rest[rest.length - 1])?.id);
     }
   }
-  // ⌘W: close the focused pane; the tab goes when its last pane does
-  async function closeFocused() {
-    const t = tabsRef.current.find((x) => x.id === activeRef.current);
+  // ⌘W or a pane's ✕: the tab goes when its last pane does
+  async function closePane(sid?: string) {
+    const t = tabsRef.current.find((x) => (sid ? x.kind === 'term' && x.sessions.some((s) => s.sid === sid) : x.id === activeRef.current));
     if (!t) return;
     if (t.kind === 'editor' || t.sessions.length === 1) return closeTab(t.id);
-    const s = t.sessions.find((x) => x.sid === t.focus)!;
+    const s = t.sessions.find((x) => x.sid === (sid ?? t.focus))!;
     if (!s.closed && settingsRef.current?.confirmClose && !(await ask(`Close pane ${s.alias}?`, 'Close')).ok) return;
     dropSession(s.sid);
     patchTab<TermTab>(t.id, (x) => {
       const rest = x.sessions.filter((y) => y.sid !== s.sid);
-      return { sessions: rest, focus: rest[0].sid };
+      return { sessions: rest, sizes: undefined, focus: x.focus === s.sid ? rest[0].sid : x.focus };
     });
+  }
+
+  // Dragging a tab onto the terminals moves its panes beside the ones on screen.
+  // Moving panes ends broadcast: it must never follow a shell into a tab you are not looking at.
+  function joinTab(from: string, side: Side) {
+    const src = tabsRef.current.find((x) => x.id === from);
+    const dst = tabsRef.current.find((x) => x.id === activeRef.current);
+    setDragTab(null);
+    if (src?.kind !== 'term' || dst?.kind !== 'term' || src === dst) return;
+    const first = side === 'left' || side === 'top';
+    const sessions = first ? [...src.sessions, ...dst.sessions] : [...dst.sessions, ...src.sessions];
+    const dir = side === 'left' || side === 'right' ? 'row' : 'col'; // ponytail: one direction per tab; nested grids if asked for
+    setBroadcast(new Set());
+    setTabs((ts) => ts.filter((t) => t.id !== src.id).map((t) => (t.id === dst.id ? { ...dst, sessions, dir, sizes: undefined, focus: src.focus } : t)));
+  }
+  function detachPane(tabId: string, sid: string) {
+    const t = tabsRef.current.find((x) => x.id === tabId);
+    if (t?.kind !== 'term' || t.sessions.length < 2) return;
+    const s = t.sessions.find((x) => x.sid === sid)!;
+    const rest = t.sessions.filter((x) => x.sid !== sid);
+    const id = String(nextId++);
+    setBroadcast(new Set());
+    setTabs((ts) => [
+      ...ts.map((x) => (x.id === tabId ? { ...t, sessions: rest, sizes: undefined, focus: rest[0].sid } : x)),
+      { kind: 'term', id, sessions: [s], dir: 'row', focus: sid },
+    ]);
+    setActive(id);
   }
 
   // ---- session restore ----
@@ -411,8 +439,7 @@ export default function App() {
   useEffect(() => void SetUnsaved(unsaved), [unsaved]);
 
   // ---- keyboard ----
-  const closeFocusedRef = useRef(closeFocused);
-  closeFocusedRef.current = closeFocused;
+  const keys = useRef({ closePane, toggleBroadcast: () => {} });
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape' && !(e.target as HTMLElement)?.closest('.xterm, input, textarea, [role=dialog]')) return setRight(null);
@@ -427,6 +454,7 @@ export default function App() {
       if (k === 'k') setSpotlight((v) => !v);
       else if (k === 'r' && sid) setHistOpen((v) => !v);
       else if (k === 'f' && e.shiftKey) setRight((r) => (r === 'files' ? null : 'files'));
+      else if (k === 'b' && e.shiftKey) keys.current.toggleBroadcast();
       else if (k === 'b') setSidebar((m) => (m === 'full' ? 'icons' : m === 'icons' ? 'hidden' : 'full'));
       else if (k === ',') setSettingsOpen(true);
       else if (k === 'l') lockVault();
@@ -438,7 +466,7 @@ export default function App() {
       else if (k === 'f' && sid) terms.current[sid]?.search(true);
       else if (k === 's' && e.shiftKey) setStarSignal((n) => n + 1);
       else if (k === 's' && cur?.kind === 'editor') editors.current[cur.id]?.current?.save();
-      else if (k === 'w' && cur) closeFocusedRef.current();
+      else if (k === 'w' && cur) keys.current.closePane();
       else if (/^[1-9]$/.test(e.key) && sid) {
         setHotkey(Number(e.key));
         setTimeout(() => setHotkey(0), 0);
@@ -596,6 +624,8 @@ export default function App() {
     },
   };
 
+  keys.current = { closePane, toggleBroadcast };
+
   const termFor = (s: Session, tab: TermTab) => (
     <div
       key={s.sid}
@@ -603,9 +633,9 @@ export default function App() {
       onMouseDown={() => tab.focus !== s.sid && patchTab<TermTab>(tab.id, () => ({ focus: s.sid }))}
     >
       {tab.sessions.length > 1 && (
-        <div className="flex h-5 items-center gap-2 px-2 text-[10px] text-muted-foreground">
+        <div className="flex h-6 items-center gap-1.5 pr-1 pl-2 text-[11px] text-muted-foreground">
           <span className="truncate">{s.alias}</span>
-          <Label className="ml-auto flex items-center gap-1">
+          <Label className="ml-auto flex items-center gap-1 text-[10px]">
             <Checkbox
               className="size-3"
               checked={broadcast.has(s.sid)}
@@ -620,6 +650,12 @@ export default function App() {
             />
             broadcast
           </Label>
+          <Button size="icon-xs" variant="ghost" title="Move to its own tab" aria-label={`Move ${s.alias} to its own tab`} onClick={() => detachPane(tab.id, s.sid)}>
+            <ExternalLink />
+          </Button>
+          <Button size="icon-xs" variant="ghost" title="Close pane" aria-label={`Close pane ${s.alias}`} onClick={() => closePane(s.sid)}>
+            <X />
+          </Button>
         </div>
       )}
       {s.closed && s.status && s.status !== 'disconnected' && (
@@ -719,6 +755,7 @@ export default function App() {
             }}
             onClose={closeTab}
             onCloseMany={closeTabs}
+            onDrag={setDragTab}
             icon={decorFor(settings?.theme)?.mascot}
           />
           <div className="flex items-stretch" style={{ '--wails-draggable': 'no-drag' } as React.CSSProperties}>
@@ -730,7 +767,7 @@ export default function App() {
               <Button size="icon-sm" variant="ghost" title={`Split below (${MOD}E)`} className="m-0.5" onClick={() => split('col')}>
                 <SplitSquareVertical />
               </Button>
-              <Button size="icon-sm" variant="ghost" title="Broadcast input" className={`m-0.5 ${broadcast.size ? 'text-amber-400' : ''}`} onClick={toggleBroadcast}>
+              <Button size="icon-sm" variant="ghost" title={`Broadcast input to all panes (${MOD}⇧B)`} className={`m-0.5 ${broadcast.size ? 'text-amber-400' : ''}`} onClick={toggleBroadcast}>
                 <Radio />
               </Button>
               {curS?.title && !curS.closed && (
@@ -824,12 +861,21 @@ export default function App() {
                 <EmptyState onConnect={() => setSpotlight(true)} onAddHost={() => setEditing(null)} onLocal={onLocal} />
               ))}
             <div className={home ? 'hidden' : 'contents'}>
+            <div className={`relative min-h-0 flex-1 ${curTab ? '' : 'hidden'}`}>
+              {/* One flat list in a fixed order, so a shell keeps its terminal when its tab changes. */}
+              {tabs
+                .flatMap((t) => (t.kind === 'term' ? t.sessions.map((s, i) => ({ s, t, i })) : []))
+                .sort((a, b) => Number(a.s.sid) - Number(b.s.sid))
+                .map(({ s, t, i }) => (
+                  <div key={s.sid} className={`absolute flex-col ${t.id === active ? 'flex' : 'hidden'}`} style={paneRect(t.dir, fractions(t.sessions.length, t.sizes), i)}>
+                    {termFor(s, t)}
+                  </div>
+                ))}
+              {curTab && <Dividers dir={curTab.dir} sizes={fractions(curTab.sessions.length, curTab.sizes)} onResize={(sizes) => patchTab<TermTab>(curTab.id, () => ({ sizes }))} />}
+              {dragTab && dragTab !== active && tabs.find((t) => t.id === dragTab)?.kind === 'term' && <DropZone onDrop={(side) => joinTab(dragTab, side)} />}
+            </div>
             {tabs.map((t) =>
-              t.kind === 'term' ? (
-                <div key={t.id} className={`min-h-0 flex-1 ${t.id === active ? 'flex' : 'hidden'}`}>
-                  {t.sessions.length === 1 ? termFor(t.sessions[0], t) : <SplitView dir={t.dir}>{t.sessions.map((s) => termFor(s, t))}</SplitView>}
-                </div>
-              ) : (
+              t.kind === 'editor' && (
                 <Editor
                   key={t.id}
                   handle={editors.current[t.id]}

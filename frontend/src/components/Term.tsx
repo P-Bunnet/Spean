@@ -119,6 +119,7 @@ export const Term = forwardRef<TermHandle, Props>(function Term({ id, hidden, cl
       t.attachCustomKeyEventHandler((e) => {
         if (e.type !== 'keydown' || !e.ctrlKey || e.altKey || e.metaKey) return true;
         const k = e.key.toLowerCase();
+        if (k === 'b' && e.shiftKey) return false; // broadcast: handled by App
         if ('+=-0'.includes(k)) return false; // zoom: bubbles to App instead of sending ^_ to the shell
         if (k === 'c' && (e.shiftKey || t.hasSelection())) {
           if (t.hasSelection()) ClipboardSetText(t.getSelection());

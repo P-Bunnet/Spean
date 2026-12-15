@@ -13,10 +13,11 @@ type Props = {
   onSelect(id: string): void;
   onClose(id: string): void;
   onCloseMany(ids: string[]): void;
+  onDrag(id: string | null): void; // a tab picked up, or let go
   icon?: LucideIcon; // the playful theme's mascot, before each label
 };
 
-export function MagnetTabs({ tabs, activeId, onSelect, onClose, onCloseMany, icon: Icon }: Props) {
+export function MagnetTabs({ tabs, activeId, onSelect, onClose, onCloseMany, onDrag, icon: Icon }: Props) {
   const [hovered, setHovered] = useState<string>();
   return (
     <ul className="flex min-w-0 flex-1 overflow-x-auto overflow-y-hidden [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
@@ -35,6 +36,12 @@ export function MagnetTabs({ tabs, activeId, onSelect, onClose, onCloseMany, ico
               render={
                 <li
                   tabIndex={0}
+                  draggable
+                  onDragStart={(e) => {
+                    e.dataTransfer.setData('text/plain', t.label);
+                    onDrag(t.id);
+                  }}
+                  onDragEnd={() => onDrag(null)}
                   onKeyDown={(e) => e.target === e.currentTarget && (e.key === 'Enter' || e.key === ' ') && onSelect(t.id)}
                   onMouseEnter={() => setHovered(t.id)}
                   onMouseLeave={() => setHovered(undefined)}

@@ -11,6 +11,7 @@ milestones in `plan.md`.
 - **Hosts page** as the start page: search, group folders, grid or list view, sort by saved order, recent use or name. The house button shows it over open tabs.
 - **OS logos** on hosts. Spean reads `/etc/os-release` (or `uname`) once per host after the first successful connect, on a separate channel, so nothing lands in your shell history. Server audit logs may record it.
 - **Tab right-click menu:** close, close others, close to the right or left, close all.
+- **Panes:** drag a tab onto the terminal to put two hosts side by side or stacked, move a pane back to its own tab, and toggle broadcast with ⌘⇧B / Ctrl+Shift+B.
 - **Terminal zoom:** ⌘ / Ctrl with + − 0, or with the scroll wheel.
 
 ### Changed
