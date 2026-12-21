@@ -125,7 +125,7 @@ frontend/src/components/
   MultiExec.tsx, ClusterDialog.tsx, ForwardDialog.tsx, KeyManager.tsx, VaultDialog.tsx, PromptDialog.tsx,
   SettingsDialog.tsx, Onboarding.tsx, EmptyState.tsx, Drawer.tsx, Toasts.tsx
   block/                magnet-tabs, spotlight (sections), jelly-loader, dotted-grid (shapes prop)
-frontend/src/lib/       settings.ts (store + themes + live preview), drops.ts (Finder drop router), keys.ts (MOD label)
+frontend/src/lib/       layout.ts (pane split tree), settings.ts (store + themes + live preview), drops.ts (Finder drop router), keys.ts (MOD label)
 frontend/src/packs/     Docker / Swarm / Git / systemd favorite packs
 .github/workflows/      build.yml (check + 3-OS build), release.yml (tags → GitHub Release with packaging)
 packaging/              homebrew cask template, winget manifests, README (free distribution path)
@@ -464,7 +464,7 @@ Login shell hook removed; "Keep out of shell history" via step shells; 25 themes
 
 Hosts page (search, groups, grid/list, sort, OS logos); sidebar became a menu; drag a tab onto the terminal to split; tab right-click menu; terminal zoom; confirmations for delete and unsaved quit; fixes for ⌘W, closing mid-connect and lost session restore.
 
-Open follow-ups, none started: mixed grid layouts (one direction per tab today); Snippets and Port forwarding pages in the menu (both need a connected session today); Homebrew tap `P-Bunnet/homebrew-tap` (not created yet).
+Open follow-ups, none started: Snippets and Port forwarding pages in the menu (both need a connected session today); Homebrew tap `P-Bunnet/homebrew-tap` (not created yet).
 
 ### v1.0 — Verified release  ← gate, not features
 

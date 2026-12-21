@@ -7,6 +7,17 @@ milestones in `plan.md`.
 
 ## [Unreleased]
 
+### Added
+- **Save** button in the editor.
+
+### Changed
+- Panes can be split in any direction: drop a tab on any side of any pane, and mix rows with columns. ⌘D / ⌘E split the focused pane only.
+
+### Fixed
+- A changed server password never asked for the new one: the stored password was tried, then the connection failed.
+- Saving an existing remote file in the editor failed with `sftp: "Failure"`. Saving through a symlink now keeps the link.
+- macOS: double-clicking the top bar zooms the window again.
+
 ## [0.25.0] — 2026-12-15
 
 ### Added

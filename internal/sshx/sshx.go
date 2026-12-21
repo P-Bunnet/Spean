@@ -218,15 +218,26 @@ func authMethods(hop config.Hop, p Prompter) []ssh.AuthMethod {
 
 // passwordMethods: vault password, then password / keyboard-interactive prompts.
 func passwordMethods(hop config.Hop, p Prompter) []ssh.AuthMethod {
-	var methods []ssh.AuthMethod
-	if pw := secret(hop.Alias).Password; pw != "" {
-		methods = append(methods, ssh.Password(pw))
+	stored := secret(hop.Alias).Password
+	attempts, used := 3, false
+	if stored != "" {
+		attempts++
 	}
+	// One method for both: x/crypto tries each method name once, so a separate ssh.Password(stored)
+	// would use up "password" and the prompt would never appear after the server's password changed.
 	askPass := func() (string, error) {
-		return p.Ask("password", hop.Alias, fmt.Sprintf("Password for %s@%s:", hop.User, hop.Addr), true)
+		msg := fmt.Sprintf("Password for %s@%s:", hop.User, hop.Addr)
+		if stored != "" {
+			if !used {
+				used = true
+				return stored, nil
+			}
+			msg = "The saved password was refused.\n" + msg
+		}
+		return p.Ask("password", hop.Alias, msg, true)
 	}
+	methods := []ssh.AuthMethod{ssh.RetryableAuthMethod(ssh.PasswordCallback(askPass), attempts)}
 	methods = append(methods,
-		ssh.RetryableAuthMethod(ssh.PasswordCallback(askPass), 3),
 		ssh.RetryableAuthMethod(ssh.KeyboardInteractive(func(_, _ string, questions []string, _ []bool) ([]string, error) {
 			answers := make([]string, len(questions))
 			for i, q := range questions {

@@ -8,6 +8,7 @@ import { oneDark } from '@codemirror/theme-one-dark';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Delete, ReadFile, WriteFile } from '../../wailsjs/go/main/App';
+import { MOD } from '@/lib/keys';
 import { useSettings, themes } from '@/lib/settings';
 
 export type EditorHandle = { save(): Promise<void>; dirty(): boolean };
@@ -113,8 +114,15 @@ export function Editor({ src, path, text, hidden, onDirty, onSaved, run, handle 
   return (
     <div className={`min-h-0 flex-1 ${hidden ? 'hidden' : 'flex flex-col'}`}>
       <div ref={host} className="min-h-0 flex-1 overflow-hidden [&_.cm-editor]:h-full" />
-      <div className="h-5 truncate border-t px-2 font-mono text-[11px] leading-5 text-muted-foreground">
-        {path} {readOnly ? '· read-only' : ''} {msg && `· ${msg}`}
+      <div className="flex h-7 items-center gap-2 border-t px-2 font-mono text-[11px] text-muted-foreground">
+        <span className="truncate" title={msg}>
+          {path} {readOnly ? '· read-only' : ''} {msg && `· ${msg}`}
+        </span>
+        {!readOnly && (
+          <Button size="xs" variant="outline" className="ml-auto shrink-0 font-sans" onClick={save}>
+            Save <kbd className="text-[10px] text-muted-foreground">{MOD}S</kbd>
+          </Button>
+        )}
       </div>
       <Dialog open={!!sudo} onOpenChange={(o) => !o && setSudo(null)}>
         <DialogContent className="sm:max-w-md">

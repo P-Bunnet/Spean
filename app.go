@@ -557,6 +557,7 @@ func (a *App) WriteFile(src, p, content string) error {
 	if err != nil {
 		return err
 	}
+	p = followLinks(fs, p) // replace the file a link points to, not the link
 	tmp := p + ".spean-tmp"
 	w, err := fs.Create(tmp)
 	if err != nil {
@@ -574,11 +575,55 @@ func (a *App) WriteFile(src, p, content string) error {
 	if fi, err := fs.Stat(p); err == nil {
 		fs.Chmod(tmp, fi.Mode().Perm()) // keep the target's mode
 	}
-	if err := a.Rename(src, tmp, p); err != nil {
+	if err := replaceFile(fs, tmp, p); err != nil {
 		fs.Remove(tmp)
 		return err
 	}
 	return nil
+}
+
+// replaceFile renames tmp over p. Plain SFTP rename refuses an existing target (OpenSSH answers
+// only "Failure"), so use the posix-rename extension, which every OpenSSH server has.
+func replaceFile(fs transfer.FS, tmp, p string) error {
+	r, ok := fs.(transfer.Remote)
+	if !ok {
+		return os.Rename(tmp, p)
+	}
+	if _, ok := r.C.HasExtension("posix-rename@openssh.com"); ok {
+		return r.C.PosixRename(tmp, p)
+	}
+	// ponytail: not atomic, only for servers without the extension
+	if err := r.C.Remove(p); err != nil && !os.IsNotExist(err) {
+		return err
+	}
+	return r.C.Rename(tmp, p)
+}
+
+// followLinks returns the file p ends at when it is a symlink.
+func followLinks(fs transfer.FS, p string) string {
+	for range 8 {
+		fi, err := fs.Lstat(p)
+		if err != nil || fi.Mode()&os.ModeSymlink == 0 {
+			break
+		}
+		var to string
+		if r, ok := fs.(transfer.Remote); ok {
+			to, err = r.C.ReadLink(p)
+			if err == nil && !path.IsAbs(to) {
+				to = path.Join(path.Dir(p), to)
+			}
+		} else {
+			to, err = os.Readlink(p)
+			if err == nil && !filepath.IsAbs(to) {
+				to = filepath.Join(filepath.Dir(p), to)
+			}
+		}
+		if err != nil {
+			break
+		}
+		p = to
+	}
+	return p
 }
 
 // ReadHistory reads the remote shell history over SFTP, deduped and ranked by frequency.

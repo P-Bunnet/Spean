@@ -29,7 +29,8 @@ import { Onboarding } from '@/components/Onboarding';
 import { PromptDialog } from '@/components/PromptDialog';
 import { SettingsDialog } from '@/components/SettingsDialog';
 import { decorFor } from '@/components/ThemeDecor';
-import { Dividers, DropZone, fractions, paneRect, type Side } from '@/components/PaneGrid';
+import { Dividers, DropZone, paneStyle } from '@/components/PaneGrid';
+import { arrange, insert, remove, resize, type Layout, type Side } from '@/lib/layout';
 import { Toasts, type Toast } from '@/components/Toasts';
 import { VaultDialog } from '@/components/VaultDialog';
 import { MagnetTabs } from '@/components/block/magnet-tabs';
@@ -39,7 +40,7 @@ import {
   CheckUpdate, ClusterManager, Connect, ConnectLocal, Disconnect, DockerContextCreate, DeleteHost, DockerHost, Favorites, ForwardStart, Forwards, Groups, HistoryAdd, Hosts, LastSession, LogStart, LogStop, VaultAutoUnlock,
   Platform, SaveSession, SavedHost, SetFavorites, SetSnippets, SetUnsaved, Snippets, VaultLock, VaultRemember, VaultStatus, Write,
 } from '../wailsjs/go/main/App';
-import { BrowserOpenURL, ClipboardSetText, EventsOn } from '../wailsjs/runtime/runtime';
+import { BrowserOpenURL, ClipboardSetText, EventsOn, WindowToggleMaximise } from '../wailsjs/runtime/runtime';
 import { config, main, type forward } from '../wailsjs/go/models';
 import type { Fav } from '@/packs';
 import { loadSettings, saveSettings, zoomFont, themes, useSettings, applyTheme } from '@/lib/settings';
@@ -47,7 +48,7 @@ import { loadSettings, saveSettings, zoomFont, themes, useSettings, applyTheme }
 type Hop = { alias: string; status: 'connecting' | 'ok' | 'error'; err?: string };
 /** One shell. Backend ids, events and Term handles are keyed by sid. */
 type Session = { sid: string; alias: string; hops: Hop[]; status: string; closed: boolean; local?: boolean; log?: string; title?: string; paused?: boolean; activity?: 'output' | 'bell' };
-type TermTab = { kind: 'term'; id: string; sessions: Session[]; dir: 'row' | 'col'; focus: string; sizes?: number[] };
+type TermTab = { kind: 'term'; id: string; sessions: Session[]; layout: Layout; focus: string };
 type EditorTab = { kind: 'editor'; id: string; src: string; path: string; dirty: boolean; text?: string };
 type Tab = TermTab | EditorTab;
 const glyph = { connecting: '…', ok: '✓', error: '✗' };
@@ -275,7 +276,7 @@ export default function App() {
   function openTab(alias: string, local = false) {
     const s = newSession(alias, local);
     const id = String(nextId++);
-    setTabs((ts) => [...ts, { kind: 'term', id, sessions: [s], dir: 'row', focus: s.sid }]);
+    setTabs((ts) => [...ts, { kind: 'term', id, sessions: [s], layout: s.sid, focus: s.sid }]);
     setActive(id);
   }
   function split(dir: 'row' | 'col') {
@@ -283,7 +284,7 @@ export default function App() {
     if (t?.kind !== 'term') return;
     const cur = t.sessions.find((s) => s.sid === t.focus) ?? t.sessions[0];
     const s = newSession(cur.alias, !!cur.local);
-    patchTab<TermTab>(t.id, (x) => ({ sessions: [...x.sessions, s], dir, focus: s.sid }));
+    patchTab<TermTab>(t.id, (x) => ({ sessions: [...x.sessions, s], layout: insert(x.layout, x.focus, s.sid, dir === 'row' ? 'right' : 'bottom'), focus: s.sid }));
   }
   function openEditor(src: string, path: string, text?: string) {
     setHome(false); // an already-open editor tab does not change `active`
@@ -300,7 +301,7 @@ export default function App() {
     sess.title = title;
     if (cmd) pendingCmd.current[sess.sid] = cmd;
     const id = String(nextId++);
-    setTabs((ts) => [...ts, { kind: 'term', id, sessions: [sess], dir: 'row', focus: sess.sid }]);
+    setTabs((ts) => [...ts, { kind: 'term', id, sessions: [sess], layout: sess.sid, focus: sess.sid }]);
     setActive(id);
   }
   async function forwardAndOpen(sid: string, port: number) {
@@ -360,22 +361,20 @@ export default function App() {
     dropSession(s.sid);
     patchTab<TermTab>(t.id, (x) => {
       const rest = x.sessions.filter((y) => y.sid !== s.sid);
-      return { sessions: rest, sizes: undefined, focus: x.focus === s.sid ? rest[0].sid : x.focus };
+      return { sessions: rest, layout: remove(x.layout, s.sid)!, focus: x.focus === s.sid ? rest[0].sid : x.focus };
     });
   }
 
   // Dragging a tab onto the terminals moves its panes beside the ones on screen.
   // Moving panes ends broadcast: it must never follow a shell into a tab you are not looking at.
-  function joinTab(from: string, side: Side) {
+  function joinTab(from: string, at: string, side: Side) {
     const src = tabsRef.current.find((x) => x.id === from);
     const dst = tabsRef.current.find((x) => x.id === activeRef.current);
     setDragTab(null);
     if (src?.kind !== 'term' || dst?.kind !== 'term' || src === dst) return;
-    const first = side === 'left' || side === 'top';
-    const sessions = first ? [...src.sessions, ...dst.sessions] : [...dst.sessions, ...src.sessions];
-    const dir = side === 'left' || side === 'right' ? 'row' : 'col'; // ponytail: one direction per tab; nested grids if asked for
+    const joined: TermTab = { ...dst, sessions: [...dst.sessions, ...src.sessions], layout: insert(dst.layout, at, src.layout, side), focus: src.focus };
     setBroadcast(new Set());
-    setTabs((ts) => ts.filter((t) => t.id !== src.id).map((t) => (t.id === dst.id ? { ...dst, sessions, dir, sizes: undefined, focus: src.focus } : t)));
+    setTabs((ts) => ts.filter((t) => t.id !== src.id).map((t) => (t.id === dst.id ? joined : t)));
   }
   function detachPane(tabId: string, sid: string) {
     const t = tabsRef.current.find((x) => x.id === tabId);
@@ -385,8 +384,8 @@ export default function App() {
     const id = String(nextId++);
     setBroadcast(new Set());
     setTabs((ts) => [
-      ...ts.map((x) => (x.id === tabId ? { ...t, sessions: rest, sizes: undefined, focus: rest[0].sid } : x)),
-      { kind: 'term', id, sessions: [s], dir: 'row', focus: sid },
+      ...ts.map((x) => (x.id === tabId ? { ...t, sessions: rest, layout: remove(t.layout, sid)!, focus: rest[0].sid } : x)),
+      { kind: 'term', id, sessions: [s], layout: sid, focus: sid },
     ]);
     setActive(id);
   }
@@ -495,6 +494,7 @@ export default function App() {
   const cur = tabs.find((t) => t.id === active);
   const curTab = cur?.kind === 'term' ? cur : undefined;
   const curS = curTab?.sessions.find((s) => s.sid === curTab.focus);
+  const shown = curTab ? arrange(curTab.layout) : undefined; // where the visible panes and dividers sit
   const allS = tabs.flatMap((t) => (t.kind === 'term' ? t.sessions : []));
   sessionsRef.current = allS;
   const live = allS.filter((s) => !s.closed && s.status !== 'connecting');
@@ -532,7 +532,7 @@ export default function App() {
     }
     const sess = newSession(alias, false);
     const id = String(nextId++);
-    setTabs((ts) => [...ts, { kind: 'term', id, sessions: [sess], dir: 'row', focus: sess.sid }]);
+    setTabs((ts) => [...ts, { kind: 'term', id, sessions: [sess], layout: sess.sid, focus: sess.sid }]);
     setActive(id);
     pendingCmd.current[sess.sid] = cmd;
   }
@@ -626,6 +626,9 @@ export default function App() {
 
   keys.current = { closePane, toggleBroadcast };
 
+  // The hidden macOS title bar loses double-click-to-zoom; give it back to the empty parts of our bars.
+  const zoomWindow = (e: React.MouseEvent) => mac && !(e.target as HTMLElement).closest('button, li, input') && WindowToggleMaximise();
+
   const termFor = (s: Session, tab: TermTab) => (
     <div
       key={s.sid}
@@ -710,6 +713,7 @@ export default function App() {
       <NavRail
         mode={sidebar}
         topPad={topPad}
+        onTitleDoubleClick={zoomWindow}
         onHostsPage={home || tabs.length === 0}
         onHosts={() => setHome(true)}
         onKeys={() => setKeysOpen({})}
@@ -726,6 +730,7 @@ export default function App() {
       <main className="flex min-w-0 flex-col">
         <div
           className="flex h-9 items-stretch bg-sidebar/60 ring-1 ring-foreground/10"
+          onDoubleClick={zoomWindow}
           style={{ paddingLeft: !mac || sidebar === 'full' ? 0 : sidebar === 'hidden' ? 78 : 30, '--wails-draggable': 'drag' } as React.CSSProperties}
         >
           <div className="flex items-stretch" style={{ '--wails-draggable': 'no-drag' } as React.CSSProperties}>
@@ -864,15 +869,19 @@ export default function App() {
             <div className={`relative min-h-0 flex-1 ${curTab ? '' : 'hidden'}`}>
               {/* One flat list in a fixed order, so a shell keeps its terminal when its tab changes. */}
               {tabs
-                .flatMap((t) => (t.kind === 'term' ? t.sessions.map((s, i) => ({ s, t, i })) : []))
+                .flatMap((t) => {
+                  if (t.kind !== 'term') return [];
+                  const { panes } = arrange(t.layout);
+                  return t.sessions.map((s) => ({ s, t, box: panes[s.sid] }));
+                })
                 .sort((a, b) => Number(a.s.sid) - Number(b.s.sid))
-                .map(({ s, t, i }) => (
-                  <div key={s.sid} className={`absolute flex-col ${t.id === active ? 'flex' : 'hidden'}`} style={paneRect(t.dir, fractions(t.sessions.length, t.sizes), i)}>
+                .map(({ s, t, box }) => (
+                  <div key={s.sid} className={`absolute flex-col ${t.id === active ? 'flex' : 'hidden'}`} style={paneStyle(box)}>
                     {termFor(s, t)}
                   </div>
                 ))}
-              {curTab && <Dividers dir={curTab.dir} sizes={fractions(curTab.sessions.length, curTab.sizes)} onResize={(sizes) => patchTab<TermTab>(curTab.id, () => ({ sizes }))} />}
-              {dragTab && dragTab !== active && tabs.find((t) => t.id === dragTab)?.kind === 'term' && <DropZone onDrop={(side) => joinTab(dragTab, side)} />}
+              {curTab && shown && <Dividers bars={shown.bars} onResize={(path, sizes) => patchTab<TermTab>(curTab.id, (x) => ({ layout: resize(x.layout, path, sizes) }))} />}
+              {shown && dragTab && dragTab !== active && tabs.find((t) => t.id === dragTab)?.kind === 'term' && <DropZone panes={shown.panes} onDrop={(at, side) => joinTab(dragTab, at, side)} />}
             </div>
             {tabs.map((t) =>
               t.kind === 'editor' && (

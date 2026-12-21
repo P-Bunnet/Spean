@@ -5,6 +5,7 @@ import { useSettings } from '@/lib/settings';
 type Props = {
   mode: 'full' | 'icons'; // ⌘B cycles full → icons → hidden (hidden = not rendered)
   topPad: number; // px reserved for macOS traffic lights
+  onTitleDoubleClick(e: React.MouseEvent): void;
   onHostsPage: boolean;
   onHosts(): void;
   onKeys(): void;
@@ -16,7 +17,7 @@ type Props = {
 };
 
 /** The app menu. Servers themselves live on the Hosts page. */
-export function NavRail({ mode, topPad, onHostsPage, onHosts, onKeys, onRunbooks, onMulti, onKnownHosts, onSettings, onLocal }: Props) {
+export function NavRail({ mode, topPad, onTitleDoubleClick, onHostsPage, onHosts, onKeys, onRunbooks, onMulti, onKnownHosts, onSettings, onLocal }: Props) {
   const theme = useSettings()?.theme;
   const full = mode === 'full';
   const item = (label: string, Icon: LucideIcon, onClick: () => void, current = false) => (
@@ -37,6 +38,7 @@ export function NavRail({ mode, topPad, onHostsPage, onHosts, onKeys, onRunbooks
   return (
     <nav
       aria-label="Main"
+      onDoubleClick={onTitleDoubleClick}
       className={`relative isolate flex shrink-0 flex-col overflow-hidden bg-sidebar ring-1 ring-foreground/10 ${full ? 'w-44' : 'w-12'}`}
       style={{ paddingTop: topPad, '--wails-draggable': 'drag' } as React.CSSProperties}
     >
