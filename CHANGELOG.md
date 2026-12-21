@@ -7,6 +7,8 @@ milestones in `plan.md`.
 
 ## [Unreleased]
 
+## [0.25.1] — 2026-12-21
+
 ### Added
 - **Save** button in the editor.
 
