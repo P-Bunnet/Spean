@@ -338,6 +338,10 @@ export function Version() {
   return window['go']['main']['App']['Version']();
 }
 
+export function WindowsBuild() {
+  return window['go']['main']['App']['WindowsBuild']();
+}
+
 export function Write(arg1, arg2) {
   return window['go']['main']['App']['Write'](arg1, arg2);
 }

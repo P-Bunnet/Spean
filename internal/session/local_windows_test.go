@@ -47,6 +47,12 @@ func TestLocalRunsCommandAndExits(t *testing.T) {
 	l.Close()
 }
 
+func TestWindowsBuild(t *testing.T) {
+	if n := WindowsBuild(); n < 17763 { // 1809, the first with ConPTY
+		t.Fatalf("build %d", n)
+	}
+}
+
 func TestLocalCloseEndsShell(t *testing.T) {
 	l, _, exited := startTestShell(t)
 	l.Close()

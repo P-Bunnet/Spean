@@ -9,7 +9,7 @@ import '@xterm/xterm/css/xterm.css';
 import { ChevronDown, ChevronUp, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Resize, Write } from '../../wailsjs/go/main/App';
+import { WindowsBuild, Resize, Write } from '../../wailsjs/go/main/App';
 import { BrowserOpenURL, ClipboardGetText, ClipboardSetText, EventsOn } from '../../wailsjs/runtime/runtime';
 import { themes, useSettings } from '@/lib/settings';
 import { ThemeDecor, decorFor } from '@/components/ThemeDecor';
@@ -34,6 +34,7 @@ type Props = {
   hidden: boolean;
   onEnterWhenClosed(): void; // Enter on a dead tab = reconnect
   closed: boolean;
+  local?: boolean; // a shell on this machine
   onPaste?(text: string): Promise<boolean>; // multi-line paste guard; resolve false to drop it
   onInput?(data: string): void; // every keystroke after it went to this shell (broadcast)
   onSelectionMenu?(selection: string, x: number, y: number): void; // right-click with text selected
@@ -41,7 +42,7 @@ type Props = {
   themeName?: string; // per-host preset override
 };
 
-export const Term = forwardRef<TermHandle, Props>(function Term({ id, hidden, closed, onEnterWhenClosed, onPaste, onInput, onSelectionMenu, onActivity, themeName }, ref) {
+export const Term = forwardRef<TermHandle, Props>(function Term({ id, hidden, closed, local, onEnterWhenClosed, onPaste, onInput, onSelectionMenu, onActivity, themeName }, ref) {
   const el = useRef<HTMLDivElement>(null);
   const term = useRef<Terminal>(null);
   const fitRef = useRef<FitAddon>(null);
@@ -82,6 +83,10 @@ export const Term = forwardRef<TermHandle, Props>(function Term({ id, hidden, cl
     t.open(el.current!);
     fit.fit();
     term.current = t;
+    // Windows redraws its console on resize; xterm must know the build, or lines repeat or go missing.
+    if (local) WindowsBuild().then((buildNumber) => {
+      if (buildNumber && term.current === t) t.options.windowsPty = { backend: 'conpty', buildNumber };
+    });
     fitRef.current = fit;
     searchRef.current = search;
 

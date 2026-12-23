@@ -687,6 +687,7 @@ export default function App() {
           terms.current[s.sid] = h;
         }}
         hidden={tab.id !== active}
+        local={s.local}
         themeName={hosts.find((h) => h.alias === s.alias)?.theme || undefined}
         closed={s.closed}
         onEnterWhenClosed={() => connect(s.sid, s.alias, s.local)}

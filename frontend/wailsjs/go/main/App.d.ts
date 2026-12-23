@@ -173,6 +173,8 @@ export function VaultUnlock(arg1:string):Promise<void>;
 
 export function Version():Promise<string>;
 
+export function WindowsBuild():Promise<number>;
+
 export function Write(arg1:string,arg2:string):Promise<void>;
 
 export function WriteFile(arg1:string,arg2:string,arg3:string):Promise<void>;

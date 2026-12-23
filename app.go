@@ -207,6 +207,9 @@ func (a *App) Connect(id, alias string, cols, rows int) error {
 	return nil
 }
 
+// WindowsBuild tells the terminal which ConPTY it talks to; 0 when not on Windows.
+func (a *App) WindowsBuild() int { return session.WindowsBuild() }
+
 // ConnectLocal opens a tab running the local $SHELL. Same events as Connect.
 func (a *App) ConnectLocal(id string, cols, rows int) error {
 	a.Disconnect(id)

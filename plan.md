@@ -171,7 +171,6 @@ connect direct; connect through 2 bastions and watch per-hop progress; open a se
 - No OSC 133 A/B/C markers; command timing uses Enter-at-prompt → D, so a command typed while not at prompt has no duration.
 - Session restore reopens hosts as separate tabs, not the split layout.
 - SOCKS5: CONNECT only. Docker bridge: unix socket / npipe only.
-- Local terminal on Windows: xterm is not told the ConPTY build, so resizing on Windows 10 may repeat lines.
 - `history.jsonl` unbounded; search reads it all.
 - Login hook is visible for a frame before `clear` on slow hosts.
 - macOS ad-hoc signed only (right-click → Open once; Homebrew avoids it). Windows unsigned. Paid signing deferred until it earns its $99.

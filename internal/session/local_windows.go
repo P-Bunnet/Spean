@@ -7,12 +7,15 @@ import (
 	"sync"
 
 	"github.com/UserExistsError/conpty"
+	"golang.org/x/sys/windows"
 )
+
+// WindowsBuild is the Windows build number: ConPTY redraws differently between versions, and the
+// terminal has to match it or a resize repeats or loses lines.
+func WindowsBuild() int { return int(windows.RtlGetVersion().BuildNumber) }
 
 // Local runs PowerShell (or cmd) in a Windows pseudo console; same surface as Session.
 // ConPTY needs Windows 10 1809 or later; older versions get an error from StartLocal.
-// ponytail: xterm is not told the Windows build (its windowsPty option), so resizing on Windows 10
-// may repeat a few lines. Pass the build number through if users notice.
 type Local struct {
 	mu     sync.Mutex // guards closed: the console must not be used after it is freed
 	closed bool

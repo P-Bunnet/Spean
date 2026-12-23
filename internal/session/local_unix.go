@@ -9,6 +9,9 @@ import (
 	"github.com/creack/pty"
 )
 
+// WindowsBuild is 0 anywhere but Windows.
+func WindowsBuild() int { return 0 }
+
 // Local runs the user's $SHELL in a PTY on this machine; same surface as Session.
 type Local struct {
 	cmd *exec.Cmd
