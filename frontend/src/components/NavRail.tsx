@@ -13,7 +13,7 @@ type Props = {
   onMulti(): void;
   onKnownHosts(): void;
   onSettings(): void;
-  onLocal?(): void; // undefined on Windows (no local PTY yet)
+  onLocal(): void;
 };
 
 /** The app menu. Servers themselves live on the Hosts page. */
@@ -49,7 +49,7 @@ export function NavRail({ mode, topPad, onTitleDoubleClick, onHostsPage, onHosts
         {item('Runbooks', BookOpenCheck, onRunbooks)}
         {item('Run on many', ListChecks, onMulti)}
         {item('Known hosts', FileKey, onKnownHosts)}
-        {onLocal && item('Local terminal', Terminal, onLocal)}
+        {item('Local terminal', Terminal, onLocal)}
       </ul>
       <ul className={`flex flex-col pb-2 ${full ? 'px-2' : 'items-center'}`} style={{ '--wails-draggable': 'no-drag' } as React.CSSProperties}>
         {item('Settings', Settings2, onSettings)}

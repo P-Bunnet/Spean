@@ -7,6 +7,9 @@ milestones in `plan.md`.
 
 ## [Unreleased]
 
+### Added
+- Windows: **Local terminal**, running PowerShell (cmd if it is missing). Needs Windows 10 version 1809 or later.
+
 ## [0.25.1] — 2026-12-21
 
 ### Added

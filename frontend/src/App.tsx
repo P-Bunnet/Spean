@@ -87,7 +87,6 @@ export default function App() {
   const [home, setHome] = useState(false); // start page shown over open tabs
   const [sidebar, setSidebar] = useState<'full' | 'icons' | 'hidden'>(() => (ls('spean.sidebar') as 'full' | 'icons' | 'hidden') || 'full');
   const [mac, setMac] = useState(false); // hidden title bar: traffic lights sit over our chrome
-  const [os, setOs] = useState('darwin');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [favs, setFavs] = useState<Record<string, Fav[]>>({});
   const [snippets, setSnippetsState] = useState<Fav[]>([]);
@@ -140,7 +139,6 @@ export default function App() {
     Platform().then((p) => {
       setPlatform(p);
       setMac(p === 'darwin');
-      setOs(p);
     });
     Snippets().then((s) => setSnippetsState(s ?? []));
     VaultAutoUnlock().then((ok) =>
@@ -579,7 +577,7 @@ export default function App() {
     { id: 'multi', title: 'Run command on many hosts…', sub: 'multi-exec', run: () => setMulti({ cmd: '' }) },
     { id: 'keys', title: 'Keys · copy public key to a host', sub: 'key manager', run: () => setKeysOpen({}) },
     { id: 'lock', title: vault.locked ? 'Unlock vault' : 'Lock vault', sub: `${MOD}L`, run: () => (vault.locked ? needVault() : lockVault()) },
-    ...(os !== 'windows' ? [{ id: 'local', title: 'Open local terminal', sub: '$SHELL on this machine', run: () => openTab('local', true) }] : []),
+    { id: 'local', title: 'Open local terminal', sub: 'your shell on this machine', run: () => openTab('local', true) },
     { id: 'bcast', title: broadcast.size ? 'Stop broadcast input' : 'Broadcast input to all panes of this tab', sub: 'keystrokes go to every selected pane', run: () => toggleBroadcast() },
     { id: 'sidebar', title: 'Cycle menu (full → icons → hidden)', sub: `${MOD}B`, run: () => setSidebar((m) => (m === 'full' ? 'icons' : m === 'icons' ? 'hidden' : 'full')) },
     { id: 'hist', title: 'Command history across hosts', sub: `${MOD}R`, run: () => setHistOpen(true) },
@@ -604,7 +602,7 @@ export default function App() {
     if (curTab) setBroadcast(new Set(curTab.sessions.filter((s) => !s.closed).map((s) => s.sid)));
   }
 
-  const onLocal = os === 'windows' ? undefined : () => openTab('local', true);
+  const onLocal = () => openTab('local', true);
   const hostActions: HostActions = {
     status: hostStatus,
     onConnect: (a) => openTab(a),

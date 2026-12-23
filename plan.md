@@ -71,7 +71,7 @@ Size: ~4.4k lines Go (`.` + `internal/`), ~6.3k lines TS/TSX, 82 bound methods, 
 | Host keys | `github.com/skeema/knownhosts` | `HostKeyAlgorithms` ordering + `WriteKnownHost` |
 | Config | `github.com/kevinburke/ssh_config` | `Include`, wildcards, defaults |
 | SFTP | `github.com/pkg/sftp` | file panes + transfer engine's remote FS |
-| Local PTY | `github.com/creack/pty` | local terminal tab (unix only; Windows hides the button) |
+| Local PTY | `github.com/creack/pty` | local terminal tab; Windows uses `github.com/UserExistsError/conpty` |
 | Vault | `x/crypto/argon2` + `x/crypto/chacha20poly1305` | one encrypted JSON file, **not bbolt** |
 | Keychain | `github.com/zalando/go-keyring` | opt-in master password storage |
 | Windows | `github.com/Microsoft/go-winio` | agent named pipe, Docker npipe |
@@ -99,7 +99,7 @@ internal/config/        config.go (~/.ssh/config, Resolve, recursive Include), s
                         groups, runbooks; migration; MergeStore; rolling backups), settings.go (+ tests)
 internal/sshx/          sshx.go (DialChain, auth order, vault-aware), pool.go (shared logins), explain.go (+ test),
                         agent_unix.go / agent_windows.go
-internal/session/       session.go (remote PTY), local.go (creack/pty)
+internal/session/       session.go (remote PTY), local_unix.go (creack/pty), local_windows.go (ConPTY)
 internal/transfer/      fs.go (Local/Remote FS), engine.go (jobs, queue, conflicts, progress, cancel, retry; + test)
 internal/forward/       forward.go (-L/-R/-D/docker; built-in SOCKS5 CONNECT), listen_unix.go / listen_windows.go
 internal/vault/         vault.go (+ test)
@@ -169,9 +169,9 @@ connect direct; connect through 2 bastions and watch per-hop progress; open a se
 - Transfer concurrency applies at next launch; `Job` fields read without a lock (stale tick, nothing worse).
 - Tab-bar chip shows hop progress only while connecting; the status row is gone.
 - No OSC 133 A/B/C markers; command timing uses Enter-at-prompt → D, so a command typed while not at prompt has no duration.
-- Split layout: one direction per tab, not nested; restore keeps host + cwd, not the split.
+- Session restore reopens hosts as separate tabs, not the split layout.
 - SOCKS5: CONNECT only. Docker bridge: unix socket / npipe only.
-- Local terminal: unix only (creack/pty). Windows would need ConPTY.
+- Local terminal on Windows: xterm is not told the ConPTY build, so resizing on Windows 10 may repeat lines.
 - `history.jsonl` unbounded; search reads it all.
 - Login hook is visible for a frame before `clear` on slow hosts.
 - macOS ad-hoc signed only (right-click → Open once; Homebrew avoids it). Windows unsigned. Paid signing deferred until it earns its $99.
@@ -179,11 +179,10 @@ connect direct; connect through 2 bastions and watch per-hop progress; open a se
 ### What we can do more (ranked by value / cost)
 
 1. **sshd-in-Docker integration test** in CI: connect, hop through a second container, run the hook, cd-sync, transfer a file. Turns "never run" into "run on every push".
-2. **ConPTY local terminal on Windows** (`github.com/UserExistsError/conpty`), then remove the platform gate.
-3. **Nested splits** (tree layout) + restore the split layout.
-4. **Transfer resume** for interrupted big files (SFTP `OpenFile` with `O_APPEND` + offset).
-5. **"Diff two hosts"**: multi-exec output side by side with line highlighting (config drift).
-6. **Bastion health**: ping/`uptime`/`df` on hover in the sidebar via a cached `Exec` (needs a live tab or a pooled login).
+2. **Restore the split layout** with the session.
+3. **Transfer resume** for interrupted big files (SFTP `OpenFile` with `O_APPEND` + offset).
+4. **"Diff two hosts"**: multi-exec output side by side with line highlighting (config drift).
+5. **Bastion health**: ping/`uptime`/`df` on hover in the sidebar via a cached `Exec` (needs a live tab or a pooled login).
 7. **Tag-based dynamic groups** and saved multi-exec target sets.
 8. **Per-host env/commands on connect** beyond the snippet (e.g. `tmux attach || tmux new` toggle).
 9. **Kubernetes panel** on the Docker panel pattern (`kubectl get … -o json` over the chain) — big, only if users ask.

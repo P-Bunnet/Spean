@@ -44,6 +44,8 @@ jobs:
       - if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libgtk-3-dev libwebkit2gtk-4.1-dev
       - run: go install github.com/wailsapp/wails/v2/cmd/wails@v2.16.0
+      - run: go test ./internal/session # the local terminal has its own Windows code
+        if: runner.os == 'Windows'
       - run: cd frontend && npm ci
       - run: wails build -clean -platform ${{ matrix.platform }} -tags webkit2_41
         if: runner.os == 'Linux'

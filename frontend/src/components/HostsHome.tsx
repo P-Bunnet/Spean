@@ -13,7 +13,7 @@ import type { config } from '../../wailsjs/go/models';
 
 type Props = HostActions & {
   hosts: config.Entry[];
-  onLocal?(): void;
+  onLocal(): void;
   clusters: Record<string, boolean>; // group → is swarm
   onCluster(group: string): void;
   onMulti(aliases: string[]): void;
@@ -98,11 +98,9 @@ export function HostsHome({ hosts, onLocal, clusters, onCluster, onMulti, ...a }
         <Button size="lg" variant="outline" onClick={() => a.onEdit(null)}>
           <Plus /> New host
         </Button>
-        {onLocal && (
-          <Button size="lg" variant="ghost" onClick={onLocal}>
-            <Terminal /> Local terminal
-          </Button>
-        )}
+        <Button size="lg" variant="ghost" onClick={onLocal}>
+          <Terminal /> Local terminal
+        </Button>
       </div>
 
       <div className="relative z-10 min-h-0 flex-1 overflow-y-auto px-5 pb-6 [scrollbar-color:var(--muted)_transparent]">

@@ -46,7 +46,7 @@ The design goal is simple: one screen, keyboard first, defaults that are already
 | 🔑 **Keys** | Generate ed25519, copy public key, install on a host in one click. |
 | ⇄ **Port forwarding** | `-L`, `-R`, SOCKS `-D` through any chain, saved per host, drawer with stop and open-in-browser. |
 | 🐳 **Docker over SSH** | Remote Docker socket bridged to a local unix socket through all hops; `DOCKER_HOST` or a docker context. |
-| ⌨ **Local terminal** | One tab for the local shell. |
+| ⌨ **Local terminal** | A tab for the shell on your own machine: `$SHELL` on macOS and Linux, PowerShell on Windows. |
 | ⚡ **Many hosts** | Multi-exec with streamed output, Swarm cluster groups with node mapping. |
 | ⌘K **Verb palette** | Every action from one box: connect, forward, run favorite, files, log, lock. Session restore and logging. |
 | ⌘R **History** | Commands Spean ran for you (favorites, runbooks, palette), searchable across hosts; right-click a selection to open it in Files, forward its port, or star it. |
@@ -66,7 +66,7 @@ Binaries for every release are on the [Releases](https://github.com/P-Bunnet/Spe
 |---|---|
 | **macOS** | Download the universal zip. Builds are ad-hoc signed, not notarised (no paid Apple developer account): after the first blocked launch, open **System Settings → Privacy & Security → Open Anyway**, or run `xattr -dr com.apple.quarantine Spean.app`. |
 | **Linux** | `spean-vX.Y.Z-linux-amd64.tar.gz` → `./spean`. Needs GTK 3 and WebKitGTK 4.1 (`libwebkit2gtk-4.1-0` on Debian/Ubuntu). |
-| **Windows** | `winget install P-Bunnet.Spean` once the manifest is merged, or the zip. Unsigned: SmartScreen → **More info → Run anyway**. Local terminal tab is not available on Windows yet. |
+| **Windows** | `winget install P-Bunnet.Spean` once the manifest is merged, or the zip. Unsigned: SmartScreen → **More info → Run anyway**. The local terminal needs Windows 10 version 1809 or later. |
 
 Spean makes no network connections of its own except the SSH sessions you start and, if you turn it on in Settings, one request to GitHub for the latest release tag.
 

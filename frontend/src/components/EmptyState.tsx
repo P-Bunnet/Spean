@@ -5,7 +5,7 @@ import logo from '@/assets/logo.svg';
 import { DEFAULT_THEME, useSettings } from '@/lib/settings';
 import { ThemeDecor, decorFor } from '@/components/ThemeDecor';
 
-type Props = { onConnect(): void; onAddHost(): void; onLocal?(): void };
+type Props = { onConnect(): void; onAddHost(): void; onLocal(): void };
 
 /** No tabs open. Dots follow the mouse; the actions are the next step, not decoration. */
 export function EmptyState({ onConnect, onAddHost, onLocal }: Props) {
@@ -28,11 +28,9 @@ export function EmptyState({ onConnect, onAddHost, onLocal }: Props) {
             <Button size="sm" variant="outline" onClick={onAddHost}>
               Add host
             </Button>
-            {onLocal && (
-              <Button size="sm" variant="ghost" onClick={onLocal}>
-                Local terminal
-              </Button>
-            )}
+            <Button size="sm" variant="ghost" onClick={onLocal}>
+              Local terminal
+            </Button>
           </div>
           <p className="mt-2 text-[11px] text-muted-foreground">
             <kbd className="rounded border border-foreground/15 px-1">{MOD}⇧F</kbd> files · <kbd className="rounded border border-foreground/15 px-1">{MOD}⇧D</kbd> docker ·{' '}
