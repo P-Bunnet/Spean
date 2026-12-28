@@ -12,6 +12,7 @@ import { Input } from '@/components/ui/input';
 import { WindowsBuild, Resize, Write } from '../../wailsjs/go/main/App';
 import { BrowserOpenURL, ClipboardGetText, ClipboardSetText, EventsOn } from '../../wailsjs/runtime/runtime';
 import { themes, useSettings } from '@/lib/settings';
+import { drawKhmer } from '@/lib/khmer';
 import { ThemeDecor, decorFor } from '@/components/ThemeDecor';
 
 export type TermHandle = {
@@ -81,6 +82,7 @@ export const Term = forwardRef<TermHandle, Props>(function Term({ id, hidden, cl
     t.loadAddon(new ClipboardAddon()); // OSC 52: remote copy lands in the local clipboard
     t.unicode.activeVersion = '11';
     t.open(el.current!);
+    const offKhmer = drawKhmer(t);
     fit.fit();
     term.current = t;
     // Windows redraws its console on resize; xterm must know the build, or lines repeat or go missing.
@@ -185,6 +187,7 @@ export const Term = forwardRef<TermHandle, Props>(function Term({ id, hidden, cl
       ro.disconnect();
       cancelAnimationFrame(raf);
       offData();
+      offKhmer();
       t.dispose();
     };
   }, [id]);

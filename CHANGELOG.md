@@ -7,6 +7,9 @@ milestones in `plan.md`.
 
 ## [Unreleased]
 
+### Fixed
+- Terminal: **Khmer text** is drawn correctly. Subscripts and vowels no longer break away from their letter.
+
 ## [0.25.2] — 2026-12-23
 
 ### Added
